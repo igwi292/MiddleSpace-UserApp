@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(gradle --version)",
+      "Bash(where.exe gradle *)",
+      "Bash(where.exe gradlew *)",
+      "Bash(ls /c/gradle*)",
+      "Read(//c/Program Files/Android/Android Studio/**)",
+      "Read(//c/Users/rlaxo/.gradle/**)",
+      "Bash(curl --version)",
+      "Bash(curl -sI https://raw.githubusercontent.com/gradle/gradle/v8.11.1/gradle/wrapper/gradle-wrapper.jar)",
+      "Bash(curl -sL -o /c/Users/rlaxo/MiddleSpace-Android/gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/gradle/gradle/v8.11.1/gradle/wrapper/gradle-wrapper.jar)",
+      "Bash(curl -sL -o /c/Users/rlaxo/MiddleSpace-Android/gradlew https://raw.githubusercontent.com/gradle/gradle/v8.11.1/gradlew)",
+      "Bash(curl -sL -o /c/Users/rlaxo/MiddleSpace-Android/gradlew.bat https://raw.githubusercontent.com/gradle/gradle/v8.11.1/gradlew.bat)",
+      "Bash(chmod +x /c/Users/rlaxo/MiddleSpace-Android/gradlew)",
+      "Bash(./gradlew.bat --version)",
+      "Bash(./gradlew.bat help *)",
+      "Bash(./gradlew.bat :app:compileDebugKotlin --no-daemon)"
+    ]
+  }
+}
