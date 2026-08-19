@@ -6,15 +6,21 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -26,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
@@ -35,6 +42,9 @@ import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
+import com.example.middlespace.ui.theme.MintSignal
+import com.example.middlespace.ui.theme.OrbitBlue
+import com.example.middlespace.ui.theme.SpaceBlack
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -44,6 +54,7 @@ fun QrScannerScreen(
     error: String?,
     onQrScanned: (String) -> Unit,
     onManualInput: () -> Unit,
+    onBack: () -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -116,48 +127,88 @@ fun QrScannerScreen(
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
-        Box(
-            Modifier
-                .align(Alignment.Center)
-                .size(260.dp)
-                .border(3.dp, Color.White, RoundedCornerShape(24.dp)),
-        )
-        Column(
+        Canvas(Modifier.align(Alignment.Center).size(270.dp)) {
+            val corner = size.minDimension * 0.18f
+            val stroke = 6.dp.toPx()
+            val maxX = size.width
+            val maxY = size.height
+            drawLine(OrbitBlue, start = androidx.compose.ui.geometry.Offset(0f, corner), end = androidx.compose.ui.geometry.Offset(0f, 0f), strokeWidth = stroke, cap = StrokeCap.Round)
+            drawLine(OrbitBlue, start = androidx.compose.ui.geometry.Offset(0f, 0f), end = androidx.compose.ui.geometry.Offset(corner, 0f), strokeWidth = stroke, cap = StrokeCap.Round)
+            drawLine(OrbitBlue, start = androidx.compose.ui.geometry.Offset(maxX - corner, 0f), end = androidx.compose.ui.geometry.Offset(maxX, 0f), strokeWidth = stroke, cap = StrokeCap.Round)
+            drawLine(OrbitBlue, start = androidx.compose.ui.geometry.Offset(maxX, 0f), end = androidx.compose.ui.geometry.Offset(maxX, corner), strokeWidth = stroke, cap = StrokeCap.Round)
+            drawLine(OrbitBlue, start = androidx.compose.ui.geometry.Offset(0f, maxY - corner), end = androidx.compose.ui.geometry.Offset(0f, maxY), strokeWidth = stroke, cap = StrokeCap.Round)
+            drawLine(OrbitBlue, start = androidx.compose.ui.geometry.Offset(0f, maxY), end = androidx.compose.ui.geometry.Offset(corner, maxY), strokeWidth = stroke, cap = StrokeCap.Round)
+            drawLine(OrbitBlue, start = androidx.compose.ui.geometry.Offset(maxX - corner, maxY), end = androidx.compose.ui.geometry.Offset(maxX, maxY), strokeWidth = stroke, cap = StrokeCap.Round)
+            drawLine(OrbitBlue, start = androidx.compose.ui.geometry.Offset(maxX, maxY), end = androidx.compose.ui.geometry.Offset(maxX, maxY - corner), strokeWidth = stroke, cap = StrokeCap.Round)
+            drawLine(
+                MintSignal.copy(alpha = 0.9f),
+                start = androidx.compose.ui.geometry.Offset(28.dp.toPx(), maxY / 2f),
+                end = androidx.compose.ui.geometry.Offset(maxX - 28.dp.toPx(), maxY / 2f),
+                strokeWidth = 2.dp.toPx(),
+                cap = StrokeCap.Round,
+            )
+        }
+        Surface(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .background(Color.Black.copy(alpha = 0.58f))
-                .padding(horizontal = 24.dp, vertical = 22.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            color = SpaceBlack.copy(alpha = 0.82f),
+            shape = RoundedCornerShape(22.dp),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
         ) {
-            Text("매장 QR 코드를 비춰 주세요", color = Color.White, style = MaterialTheme.typography.titleLarge)
-            Text("인식하면 자동으로 매장을 엽니다", color = Color.White.copy(alpha = 0.8f))
+            Column(Modifier.padding(horizontal = 18.dp, vertical = 10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(9.dp).background(MintSignal, CircleShape))
+                    Spacer(Modifier.size(9.dp))
+                    Text(
+                        "MIDDLE SPACE",
+                        modifier = Modifier.weight(1f),
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                    TextButton(onClick = onBack) { Text("홈", color = Color.White) }
+                }
+                Spacer(Modifier.size(4.dp))
+                Text("매장 QR을 비춰 주세요", color = Color.White, style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "인식되면 공간을 자동으로 열어요.",
+                    color = Color.White.copy(alpha = 0.7f),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
         }
-        Column(
+        Surface(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .navigationBarsPadding()
+                .padding(16.dp),
+            color = SpaceBlack.copy(alpha = 0.86f),
+            shape = RoundedCornerShape(24.dp),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
         ) {
-            if (error != null) {
-                Surface(
-                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.94f),
-                    shape = RoundedCornerShape(12.dp),
-                ) {
-                    Text(
-                        error,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.padding(14.dp),
-                    )
-                }
-            }
-            TextButton(
-                onClick = onManualInput,
-                modifier = Modifier.background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(24.dp)),
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text("코드 직접 입력", color = Color.White)
+                if (error != null) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.96f),
+                        shape = RoundedCornerShape(14.dp),
+                    ) {
+                        Text(
+                            error,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+                TextButton(onClick = onManualInput, modifier = Modifier.fillMaxWidth()) {
+                    Text("QR이 없나요? 코드로 직접 열기", color = Color.White)
+                }
             }
         }
     }

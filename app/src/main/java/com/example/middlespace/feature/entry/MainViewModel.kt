@@ -1,6 +1,7 @@
 package com.example.middlespace.feature.entry
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.middlespace.core.model.Memory
 import com.example.middlespace.core.model.MemoryAnchor
@@ -23,9 +24,13 @@ data class MainUiState(
     val error: String? = null,
 )
 
-class MainViewModel(private val api: ApiClient = ApiClient()) : ViewModel() {
+class MainViewModel(application: Application) : AndroidViewModel(application) {
+    private val api = ApiClient()
+    private val localMemoryStore = LocalMemoryStore(application)
     private val mutableState = MutableStateFlow(MainUiState())
     val state: StateFlow<MainUiState> = mutableState.asStateFlow()
+    private val mutableMyMemories = MutableStateFlow(localMemoryStore.load())
+    val myMemories: StateFlow<List<MyMemory>> = mutableMyMemories.asStateFlow()
 
     fun openStore(slug: String) {
         val normalized = slug.trim()
@@ -88,6 +93,20 @@ class MainViewModel(private val api: ApiClient = ApiClient()) : ViewModel() {
                 withContext(Dispatchers.IO) { api.createMemory(slug, nickname, content, anchor) }
             }.onSuccess { memory ->
                 mutableState.update { it.copy(memories = listOf(memory) + it.memories, submitting = false) }
+                val place = state.value.place
+                val savedMemory = MyMemory(
+                    id = memory.id,
+                    placeSlug = place?.slug ?: slug,
+                    placeName = place?.name ?: slug,
+                    authorNickname = memory.authorNickname,
+                    content = memory.content,
+                    createdAtMillis = System.currentTimeMillis(),
+                )
+                mutableMyMemories.update { current ->
+                    (listOf(savedMemory) + current.filterNot { it.id == savedMemory.id }).also(
+                        localMemoryStore::save,
+                    )
+                }
                 onComplete(true)
             }.onFailure { error ->
                 mutableState.update {
