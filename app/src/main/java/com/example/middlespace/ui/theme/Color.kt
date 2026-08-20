@@ -2,17 +2,28 @@ package com.example.middlespace.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val SpaceBlack = Color(0xFF060A12)
-val SpaceNavy = Color(0xFF0B1220)
-val SpaceSurface = Color(0xFF111B2D)
-val SpaceSurfaceHigh = Color(0xFF19263B)
-val SpaceBorder = Color(0xFF2A3A53)
+// Middle Space / shared light cafe palette.
+val OatmealBackground = Color(0xFFF7F0E6)
+val CreamSurface = Color(0xFFFFFDFC)
+val SoftOatSurface = Color(0xFFF2E7DA)
+val EspressoText = Color(0xFF2B211C)
+val CafeBrown = Color(0xFF8C5A3C)
+val DeepSage = Color(0xFF397C68)
+val CaramelAccent = Color(0xFFD69A5D)
+val LatteBorder = Color(0xFFE1D4C5)
+val TerracottaWarning = Color(0xFFE88361)
+val WarmSecondaryText = Color(0xFF6E5B50)
 
-val OrbitBlue = Color(0xFF6C8DFF)
-val OrbitBlueSoft = Color(0xFFAFC2FF)
-val MintSignal = Color(0xFF67E8C6)
-val WarmSignal = Color(0xFFFFCB72)
-val ErrorSignal = Color(0xFFFF7D8F)
+// Camera surfaces deliberately stay dark so QR and AR tracking remain legible.
+val EspressoOverlay = Color(0xFF2B211C)
 
-val TextPrimary = Color(0xFFF5F7FC)
-val TextSecondary = Color(0xFF9EABC0)
+// Compatibility aliases used by the existing QR/AR implementation.
+val SpaceBlack = EspressoOverlay
+val SpaceNavy = CreamSurface
+val SpaceSurface = CreamSurface
+val OrbitBlue = CaramelAccent
+val MintSignal = DeepSage
+val WarmSignal = TerracottaWarning
+val ErrorSignal = TerracottaWarning
+val TextPrimary = EspressoText
+val TextSecondary = WarmSecondaryText

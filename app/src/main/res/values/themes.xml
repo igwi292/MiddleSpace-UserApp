@@ -3,9 +3,9 @@
 
     <style name="Theme.MiddleSpace" parent="android:Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:windowBackground">#060A12</item>
-        <item name="android:statusBarColor">#060A12</item>
-        <item name="android:navigationBarColor">#060A12</item>
-        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">#F7F0E6</item>
+        <item name="android:statusBarColor">#F7F0E6</item>
+        <item name="android:navigationBarColor">#F7F0E6</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>

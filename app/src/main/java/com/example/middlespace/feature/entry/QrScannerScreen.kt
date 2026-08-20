@@ -42,6 +42,10 @@ import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
+import com.example.middlespace.ui.theme.CafeBrown
+import com.example.middlespace.ui.theme.CaramelAccent
+import com.example.middlespace.ui.theme.CreamSurface
+import com.example.middlespace.ui.theme.EspressoText
 import com.example.middlespace.ui.theme.MintSignal
 import com.example.middlespace.ui.theme.OrbitBlue
 import com.example.middlespace.ui.theme.SpaceBlack
@@ -127,6 +131,7 @@ fun QrScannerScreen(
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize().background(SpaceBlack.copy(alpha = 0.34f)))
         Canvas(Modifier.align(Alignment.Center).size(270.dp)) {
             val corner = size.minDimension * 0.18f
             val stroke = 6.dp.toPx()
@@ -184,15 +189,20 @@ fun QrScannerScreen(
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(16.dp),
-            color = SpaceBlack.copy(alpha = 0.86f),
+            color = CreamSurface.copy(alpha = 0.98f),
             shape = RoundedCornerShape(24.dp),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+            border = BorderStroke(1.dp, CaramelAccent.copy(alpha = 0.62f)),
         ) {
             Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.Start,
             ) {
+                Text(
+                    "코드를 직접 입력할 수도 있어요",
+                    color = EspressoText,
+                    style = MaterialTheme.typography.labelLarge,
+                )
                 if (error != null) {
                     Surface(
                         color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.96f),
@@ -207,7 +217,7 @@ fun QrScannerScreen(
                     }
                 }
                 TextButton(onClick = onManualInput, modifier = Modifier.fillMaxWidth()) {
-                    Text("QR이 없나요? 코드로 직접 열기", color = Color.White)
+                    Text("카페 코드로 입장하기  →", color = CafeBrown)
                 }
             }
         }

@@ -57,7 +57,7 @@ class ApiClient(private val baseUrl: String = BuildConfig.API_BASE_URL.trimEnd('
             if (id.isBlank()) null else MarkerDefinition(
                 id = id,
                 version = it.optInt("version", 1),
-                imageUrl = it.getString("image_url"),
+                imageUrl = remapLoopbackUrl(it.getString("image_url")),
                 imageSha256 = it.optString("image_sha256"),
                 physicalWidthMeters = it.optDouble(
                     "physical_width_m",
@@ -71,6 +71,8 @@ class ApiClient(private val baseUrl: String = BuildConfig.API_BASE_URL.trimEnd('
             slug = json.getString("slug"),
             name = json.getString("name"),
             status = json.getString("status"),
+            representativeImageUrl = remapLoopbackUrl(json.optString("representative_image_url")),
+            publicMemoryCount = json.optInt("public_memory_count"),
             marker = marker,
         )
     }
@@ -87,6 +89,8 @@ class ApiClient(private val baseUrl: String = BuildConfig.API_BASE_URL.trimEnd('
                     id = item.getString("id"),
                     authorNickname = item.optString("author_nickname", "방문자"),
                     content = item.getString("content"),
+                    status = item.optString("status", "approved"),
+                    createdAt = item.optString("created_at"),
                     stickerType = item.optString("sticker_type", "NONE"),
                     anchor = MemoryAnchor(
                         x = anchor.getDouble("x").toFloat(),
@@ -121,6 +125,8 @@ class ApiClient(private val baseUrl: String = BuildConfig.API_BASE_URL.trimEnd('
             id = item.getString("id"),
             authorNickname = item.optString("author_nickname", nickname),
             content = item.getString("content"),
+            status = item.optString("status", "pending"),
+            createdAt = item.optString("created_at"),
             stickerType = item.optString("sticker_type", "NONE"),
             anchor = MemoryAnchor(
                 x = responseAnchor.getDouble("x").toFloat(),
@@ -164,6 +170,21 @@ class ApiClient(private val baseUrl: String = BuildConfig.API_BASE_URL.trimEnd('
             }
             return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                 ?: throw ApiException("마커 이미지를 해석할 수 없습니다.")
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    fun downloadImage(rawUrl: String): Bitmap {
+        val connection = URL(remapLoopbackUrl(rawUrl)).openConnection() as HttpURLConnection
+        connection.connectTimeout = 10_000
+        connection.readTimeout = 20_000
+        try {
+            if (connection.responseCode !in 200..299) {
+                throw ApiException("이미지 다운로드 실패 (${connection.responseCode})")
+            }
+            return connection.inputStream.use(BitmapFactory::decodeStream)
+                ?: throw ApiException("이미지 형식을 확인할 수 없습니다.")
         } finally {
             connection.disconnect()
         }
@@ -216,6 +237,14 @@ class ApiClient(private val baseUrl: String = BuildConfig.API_BASE_URL.trimEnd('
             uri.query,
             null,
         )
+    }
+
+    private fun remapLoopbackUrl(rawUrl: String): String {
+        if (rawUrl.isBlank()) return rawUrl
+        val uri = runCatching { URI(rawUrl) }.getOrNull() ?: return rawUrl
+        if (uri.host?.lowercase() !in LOOPBACK_QR_HOSTS) return rawUrl
+        val apiUri = runCatching { URI(baseUrl) }.getOrNull() ?: return rawUrl
+        return URI(apiUri.scheme, null, apiUri.host, apiUri.port, uri.path, uri.query, null).toString()
     }
 
     private companion object {

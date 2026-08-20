@@ -14,6 +14,8 @@ data class Place(
     val slug: String,
     val name: String,
     val status: String,
+    val representativeImageUrl: String,
+    val publicMemoryCount: Int,
     val marker: MarkerDefinition?,
 )
 
@@ -29,6 +31,8 @@ data class Memory(
     val id: String,
     val authorNickname: String,
     val content: String,
+    val status: String,
+    val createdAt: String,
     val stickerType: String,
     val anchor: MemoryAnchor,
 )

@@ -1,6 +1,7 @@
 package com.example.middlespace.feature.entry
 
 import android.content.Context
+import androidx.core.content.edit
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -10,6 +11,7 @@ data class MyMemory(
     val placeName: String,
     val authorNickname: String,
     val content: String,
+    val status: String,
     val createdAtMillis: Long,
 )
 
@@ -30,6 +32,7 @@ class LocalMemoryStore(context: Context) {
                             placeName = item.getString("place_name"),
                             authorNickname = item.getString("author_nickname"),
                             content = item.getString("content"),
+                            status = item.optString("status", "APPROVED"),
                             createdAtMillis = item.getLong("created_at_millis"),
                         ),
                     )
@@ -48,10 +51,11 @@ class LocalMemoryStore(context: Context) {
                     .put("place_name", memory.placeName)
                     .put("author_nickname", memory.authorNickname)
                     .put("content", memory.content)
+                    .put("status", memory.status)
                     .put("created_at_millis", memory.createdAtMillis),
             )
         }
-        preferences.edit().putString(KEY_MEMORIES, array.toString()).apply()
+        preferences.edit { putString(KEY_MEMORIES, array.toString()) }
     }
 
     private companion object {

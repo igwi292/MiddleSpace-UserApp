@@ -3,8 +3,10 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-val middleSpaceApiBaseUrl = providers.gradleProperty("MIDDLESPACE_API_BASE_URL")
+val middleSpaceDebugApiBaseUrl = providers.gradleProperty("MIDDLESPACE_API_BASE_URL")
     .orElse("http://10.0.2.2:8000/api")
+val middleSpaceReleaseApiBaseUrl = providers.gradleProperty("MIDDLESPACE_RELEASE_API_BASE_URL")
+    .orElse("https://bokbuk.app/api")
 
 android {
     namespace = "com.example.middlespace"
@@ -20,14 +22,16 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "API_BASE_URL", "\"${middleSpaceApiBaseUrl.get()}\"")
+        manifestPlaceholders["usesCleartextTraffic"] = "false"
     }
 
     buildTypes {
+        debug {
+            buildConfigField("String", "API_BASE_URL", "\"${middleSpaceDebugApiBaseUrl.get()}\"")
+            manifestPlaceholders["usesCleartextTraffic"] = "true"
+        }
         release {
-            optimization {
-                enable = false
-            }
+            buildConfigField("String", "API_BASE_URL", "\"${middleSpaceReleaseApiBaseUrl.get()}\"")
         }
     }
     compileOptions {

@@ -92,7 +92,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             runCatching {
                 withContext(Dispatchers.IO) { api.createMemory(slug, nickname, content, anchor) }
             }.onSuccess { memory ->
-                mutableState.update { it.copy(memories = listOf(memory) + it.memories, submitting = false) }
+                mutableState.update { current ->
+                    if (memory.status.equals("approved", ignoreCase = true)) {
+                        current.copy(
+                            memories = listOf(memory) + current.memories,
+                            place = current.place?.copy(
+                                publicMemoryCount = current.place.publicMemoryCount + 1,
+                            ),
+                            submitting = false,
+                        )
+                    } else {
+                        current.copy(submitting = false)
+                    }
+                }
                 val place = state.value.place
                 val savedMemory = MyMemory(
                     id = memory.id,
@@ -100,6 +112,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     placeName = place?.name ?: slug,
                     authorNickname = memory.authorNickname,
                     content = memory.content,
+                    status = memory.status.uppercase(),
                     createdAtMillis = System.currentTimeMillis(),
                 )
                 mutableMyMemories.update { current ->

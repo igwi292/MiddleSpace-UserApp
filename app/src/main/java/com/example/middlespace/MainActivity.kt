@@ -14,6 +14,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,8 +58,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -82,10 +87,13 @@ import com.example.middlespace.feature.entry.MainViewModel
 import com.example.middlespace.feature.entry.MyMemory
 import com.example.middlespace.feature.entry.QrScannerScreen
 import com.example.middlespace.ui.theme.MiddleSpaceTheme
+import com.example.middlespace.ui.theme.CafeBrown
+import com.example.middlespace.ui.theme.CaramelAccent
+import com.example.middlespace.ui.theme.CreamSurface
+import com.example.middlespace.ui.theme.EspressoOverlay
 import com.example.middlespace.ui.theme.MintSignal
 import com.example.middlespace.ui.theme.OrbitBlue
 import com.example.middlespace.ui.theme.SpaceBlack
-import com.example.middlespace.ui.theme.SpaceBorder
 import com.example.middlespace.ui.theme.SpaceSurface
 import com.example.middlespace.ui.theme.TextSecondary
 import com.example.middlespace.ui.theme.WarmSignal
@@ -159,7 +167,6 @@ private fun MiddleSpaceApp(mainViewModel: MainViewModel) {
             )
             state.place != null -> PlaceScreen(
                 place = state.place!!,
-                memoryCount = state.memories.size,
                 error = state.error,
                 onOpenAr = { showAr = true },
                 onBack = {
@@ -414,6 +421,21 @@ private fun MyMemoryCard(memory: MyMemory) {
                 Spacer(Modifier.weight(1f))
                 Text(dateLabel, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
             }
+            Spacer(Modifier.height(8.dp))
+            StatusPill(
+                text = when (memory.status) {
+                    "PENDING" -> "승인 대기"
+                    "APPROVED" -> "게시 완료"
+                    "REJECTED" -> "반려됨"
+                    "HIDDEN" -> "숨김"
+                    else -> memory.status
+                },
+                color = when (memory.status) {
+                    "APPROVED" -> MintSignal
+                    "PENDING" -> CaramelAccent
+                    else -> WarmSignal
+                },
+            )
             Spacer(Modifier.height(14.dp))
             Text(memory.content, style = MaterialTheme.typography.bodyLarge)
             Spacer(Modifier.height(12.dp))
@@ -501,13 +523,13 @@ private fun ManualStoreDialog(
             Column {
                 SectionLabel("MANUAL ENTRY")
                 Spacer(Modifier.height(8.dp))
-                Text("매장 코드로 열기")
+                Text("카페 코드로 입장하기")
             }
         },
         text = {
             Column {
                 Text(
-                    "QR을 사용할 수 없다면 매장 코드나 공유 링크를 입력하세요.",
+                    "QR을 사용할 수 없다면 카페 코드나 방문자 링크를 입력하세요.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -516,8 +538,8 @@ private fun ManualStoreDialog(
                     value = input,
                     onValueChange = { input = it; if (error != null) onDismissError() },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("매장 코드 또는 공유 링크") },
-                    placeholder = { Text("middle-space-test") },
+                    label = { Text("카페 코드 또는 방문자 링크") },
+                    placeholder = { Text("예: ONTHEWALL-042") },
                     shape = RoundedCornerShape(16.dp),
                     singleLine = true,
                 )
@@ -530,7 +552,7 @@ private fun ManualStoreDialog(
                 enabled = input.isNotBlank(),
                 shape = RoundedCornerShape(14.dp),
             ) {
-                Text("매장 열기")
+                Text("코드로 입장하기")
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("취소") } },
@@ -546,10 +568,10 @@ private fun BrandHeader(modifier: Modifier = Modifier) {
         Box(
             modifier = Modifier
                 .size(38.dp)
-                .background(OrbitBlue, RoundedCornerShape(12.dp)),
+                .background(CafeBrown, RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            Box(Modifier.size(10.dp).background(Color.White, CircleShape))
+            Text("M", color = Color.White, fontWeight = FontWeight.ExtraBold)
         }
         Spacer(Modifier.size(12.dp))
         Column {
@@ -559,7 +581,7 @@ private fun BrandHeader(modifier: Modifier = Modifier) {
                 color = MaterialTheme.colorScheme.onBackground,
             )
             Text(
-                "MEMORIES IN PLACE",
+                "AR MEMORY CAFE",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -714,7 +736,6 @@ private fun AccessScreen(
 @Composable
 private fun PlaceScreen(
     place: Place,
-    memoryCount: Int,
     error: String?,
     onOpenAr: () -> Unit,
     onBack: () -> Unit,
@@ -731,9 +752,11 @@ private fun PlaceScreen(
             .padding(horizontal = 24.dp, vertical = 20.dp),
     ) {
         BrandHeader()
-        Spacer(Modifier.height(54.dp))
+        Spacer(Modifier.height(24.dp))
+        CafeSpacePreview(place.name, place.representativeImageUrl)
+        Spacer(Modifier.height(14.dp))
         StatusPill(
-            text = if (ready) "AR SPACE READY" else "MARKER REQUIRED",
+            text = if (ready) "AR 공간 준비 완료" else "진입점 마커 필요",
             color = if (ready) MintSignal else WarmSignal,
         )
         Spacer(Modifier.height(18.dp))
@@ -747,13 +770,13 @@ private fun PlaceScreen(
         Spacer(Modifier.height(34.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             MetricCard(
-                label = "MEMORIES",
-                value = memoryCount.toString().padStart(2, '0'),
-                description = "공개 AR 기록",
+                label = "공개 게시글",
+                value = place.publicMemoryCount.toString().padStart(2, '0'),
+                description = "공간에 고정됨",
                 modifier = Modifier.weight(1f),
             )
             MetricCard(
-                label = "MARKER",
+                label = "AR 마커",
                 value = marker?.let { "V${it.version}" } ?: "—",
                 description = marker?.let { "${(it.physicalWidthMeters * 100).roundToInt()}cm 기준" }
                     ?: "등록 필요",
@@ -767,7 +790,7 @@ private fun PlaceScreen(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         ) {
             Column(Modifier.padding(20.dp)) {
-                SectionLabel(if (ready) "HOW TO ENTER" else "SETUP NEEDED")
+                SectionLabel(if (ready) "공간 입장 안내" else "설정 필요")
                 Spacer(Modifier.height(10.dp))
                 Text(
                     if (ready) "마커가 화면에 충분히 보이도록 비춘 뒤, 원하는 위치를 눌러 기록을 남기세요."
@@ -792,6 +815,63 @@ private fun PlaceScreen(
             shape = RoundedCornerShape(18.dp),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         ) { Text("홈으로 돌아가기") }
+    }
+}
+
+@Composable
+private fun CafeSpacePreview(placeName: String, imageUrl: String) {
+    var bitmap by remember(imageUrl) { mutableStateOf<Bitmap?>(null) }
+    val api = remember { ApiClient() }
+    LaunchedEffect(imageUrl) {
+        bitmap = if (imageUrl.isBlank()) null else runCatching {
+            withContext(Dispatchers.IO) { api.downloadImage(imageUrl) }
+        }.getOrNull()
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(168.dp)
+            .background(
+                Brush.linearGradient(
+                    listOf(Color(0xFFD9B892), Color(0xFF9A6A4B), EspressoOverlay),
+                ),
+                RoundedCornerShape(24.dp),
+            )
+            .border(1.dp, CaramelAccent.copy(alpha = 0.42f), RoundedCornerShape(24.dp)),
+    ) {
+        bitmap?.let {
+            Image(
+                bitmap = it.asImageBitmap(),
+                contentDescription = "$placeName 대표 이미지",
+                modifier = Modifier.matchParentSize().clip(RoundedCornerShape(24.dp)),
+                contentScale = ContentScale.Crop,
+            )
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .background(EspressoOverlay.copy(alpha = 0.24f), RoundedCornerShape(24.dp)),
+            )
+        }
+        Surface(
+            modifier = Modifier.align(Alignment.BottomStart).padding(18.dp),
+            color = EspressoOverlay.copy(alpha = 0.82f),
+            shape = RoundedCornerShape(16.dp),
+        ) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 11.dp)) {
+                Text("CAFE AR SPACE", color = CaramelAccent, style = MaterialTheme.typography.labelMedium)
+                Text(placeName, color = CreamSurface, style = MaterialTheme.typography.titleMedium)
+            }
+        }
+        Box(
+            Modifier
+                .align(Alignment.TopEnd)
+                .padding(18.dp)
+                .size(54.dp)
+                .border(2.dp, CreamSurface.copy(alpha = 0.78f), RoundedCornerShape(17.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("AR", color = CreamSurface, fontWeight = FontWeight.Bold)
+        }
     }
 }
 
@@ -931,7 +1011,7 @@ private fun ArCameraContent(
                             translationY = item.screenY - 30f
                         }
                         .widthIn(max = 190.dp)
-                        .border(1.dp, OrbitBlue.copy(alpha = 0.4f), cardShape)
+                        .border(1.dp, CaramelAccent.copy(alpha = 0.58f), cardShape)
                         .clickable { selectedMemory = item.memory },
                     shape = cardShape,
                     color = SpaceBlack.copy(alpha = 0.88f),
@@ -1002,15 +1082,24 @@ private fun ArCameraContent(
                     .navigationBarsPadding()
                     .padding(18.dp),
                 color = SpaceBlack.copy(alpha = 0.82f),
-                shape = RoundedCornerShape(18.dp),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+                shape = RoundedCornerShape(24.dp),
+                border = BorderStroke(1.dp, CaramelAccent.copy(alpha = 0.55f)),
             ) {
-                Text(
-                    "화면을 눌러 이 공간에 기록 남기기",
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
-                    color = Color.White,
-                    style = MaterialTheme.typography.labelMedium,
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier.size(42.dp).background(CaramelAccent, RoundedCornerShape(14.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("+", color = Color.White, style = MaterialTheme.typography.headlineSmall) }
+                    Spacer(Modifier.size(12.dp))
+                    Text(
+                        "화면을 눌러\n이 위치에 게시글 남기기",
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
             }
         }
         if (arError != null) {
@@ -1064,15 +1153,15 @@ private fun MemoryComposer(
         containerColor = SpaceSurface,
         title = {
             Column {
-                SectionLabel("NEW MEMORY", MintSignal)
+                SectionLabel("PIN A MEMORY", CafeBrown)
                 Spacer(Modifier.height(8.dp))
-                Text("이 위치에 기록 남기기")
+                Text("이 위치에 게시글 남기기")
             }
         },
         text = {
             Column {
                 Text(
-                    "마커를 기준으로 지금 선택한 위치에 고정됩니다.",
+                    "선택한 위치의 AR 앵커에 게시글이 고정됩니다.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -1090,7 +1179,7 @@ private fun MemoryComposer(
                     text,
                     { text = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("남길 이야기") },
+                    label = { Text("게시글 내용") },
                     placeholder = { Text("이 공간에서 기억하고 싶은 순간을 적어보세요.") },
                     shape = RoundedCornerShape(16.dp),
                     minLines = 4,
