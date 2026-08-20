@@ -30,9 +30,9 @@ class RecordsRepository(
         val response = recordsApi.list(status = filter.serverStatus, page = page)
         if (filter == RecordFilter.Reported) {
             // spec §8.10: "신고됨" 선택 시 status 파라미터 없이 fetch 후 필터
-            response.results.filter { (it.reportCount ?: 0) > 0 }
+            response.items.filter { it.reportCount > 0 }
         } else {
-            response.results
+            response.items
         }
     }
 
@@ -42,7 +42,7 @@ class RecordsRepository(
      * only filter is client-side date range.
      */
     suspend fun fetchAll(page: Int? = null): Result<List<StoreRecord>> = runCatching {
-        recordsApi.list(status = null, page = page).results
+        recordsApi.list(status = null, page = page).items
     }
 
     suspend fun approve(uuid: String): Result<Unit> = runCatching { recordsApi.approve(uuid) }

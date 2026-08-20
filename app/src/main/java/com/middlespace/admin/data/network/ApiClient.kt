@@ -55,6 +55,11 @@ object ApiClient {
         private set
     lateinit var authRetrofit: Retrofit
         private set
+    // Exposed so AuthRepository.restoreSession() shares the same mutex as
+    // TokenAuthenticator — single-flight only works if every /refresh/ caller
+    // goes through this one instance.
+    lateinit var tokenRefresher: TokenRefresher
+        private set
     private lateinit var tokenAuthenticator: TokenAuthenticator
 
     fun init(context: Context) {
@@ -72,9 +77,14 @@ object ApiClient {
             }
         }
 
+        // Applied to both clients: ngrok's free-plan browser-warning page
+        // would otherwise return HTML with a 200 and break Retrofit parsing.
+        val ngrokSkip = NgrokSkipWarningInterceptor()
+
         // ---- auth client (no interceptors that touch auth) ----
         val authClient = OkHttpClient.Builder()
             .cookieJar(cookieJar)
+            .addInterceptor(ngrokSkip)
             .addInterceptor(logging)
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
@@ -90,9 +100,9 @@ object ApiClient {
         authApi = authRetrofit.create(AuthApi::class.java)
 
         // ---- authenticated client ----
+        tokenRefresher = TokenRefresher(authApi)
         tokenAuthenticator = TokenAuthenticator(
-            tokenStore = TokenStore,
-            authApi = authApi,
+            refresher = tokenRefresher,
             onRefreshFailed = {
                 cookieJar.clear()
                 TokenStore.clear()
@@ -102,6 +112,7 @@ object ApiClient {
 
         val mainClient = OkHttpClient.Builder()
             .cookieJar(cookieJar)
+            .addInterceptor(ngrokSkip)
             .addInterceptor(AuthInterceptor(TokenStore::get))
             .addInterceptor(logging)
             .authenticator(tokenAuthenticator)
@@ -140,4 +151,5 @@ object ApiClient {
     val reportsApi: ReportsApi by lazy { create() }
     val profileApi: ProfileApi by lazy { create() }
     val accountApi: AccountApi by lazy { create() }
+    val anchorsApi: AnchorsApi by lazy { create() }
 }

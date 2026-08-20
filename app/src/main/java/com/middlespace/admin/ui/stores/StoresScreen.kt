@@ -1,10 +1,5 @@
 package com.middlespace.admin.ui.stores
 
-import android.app.DownloadManager
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.os.Environment
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -55,18 +51,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.ClipboardManager
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.middlespace.admin.data.model.CreateStoreRequest
 import com.middlespace.admin.data.model.Store
+import com.middlespace.admin.data.model.StoreQr
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -86,12 +81,12 @@ private val GraySwitchTrack = Color(0xFFD1D5DB)
 @Composable
 fun StoresScreen(
     modifier: Modifier = Modifier,
+    onManageAnchors: (slug: String, storeName: String) -> Unit = { _, _ -> },
     viewModel: StoresViewModel = viewModel(factory = StoresViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val clipboard = LocalClipboardManager.current
-    val context = LocalContext.current
 
     // Modal visibility lives in the composable — the ViewModel only knows
     // about the network side (creating flag + create() call).
@@ -134,11 +129,8 @@ fun StoresScreen(
                             copyToClipboard(clipboard, url)
                             viewModel.notifyCopied(succeeded = true)
                         },
-                        onDownloadQr = { url ->
-                            val ok = enqueueDownload(context, url, store.slug)
-                            if (ok) viewModel.notifyDownloadStarted()
-                        },
-                        onOpenPublicUrl = { url -> openUrl(context, url) },
+                        onRetryQr = viewModel::retryQr,
+                        onManageAnchors = { onManageAnchors(store.slug, store.name) },
                     )
                 }
             }
@@ -173,8 +165,8 @@ private fun LoadedContent(
     onToggleActive: (Boolean) -> Unit,
     onToggleRequireApproval: (Boolean) -> Unit,
     onCopy: (String) -> Unit,
-    onDownloadQr: (String) -> Unit,
-    onOpenPublicUrl: (String) -> Unit,
+    onRetryQr: () -> Unit,
+    onManageAnchors: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -190,6 +182,13 @@ private fun LoadedContent(
             color = TextPrimary,
         )
 
+        // 시연 진입점이므로 QR을 최상단에 크게 배치.
+        QrCard(
+            qrState = state.qr,
+            onCopy = onCopy,
+            onRetry = onRetryQr,
+        )
+
         EditStoreCard(
             store = store,
             draft = state.draft,
@@ -202,6 +201,8 @@ private fun LoadedContent(
             onDraftDescription = onDraftDescription,
         )
 
+        AnchorsEntryCard(onClick = onManageAnchors)
+
         OperationSettingsCard(
             store = store,
             toggleInFlight = state.toggleInFlight,
@@ -210,13 +211,6 @@ private fun LoadedContent(
         )
 
         MetaInfoCard(store = store)
-
-        QrCard(
-            store = store,
-            onCopy = onCopy,
-            onDownload = onDownloadQr,
-            onOpenPublicUrl = onOpenPublicUrl,
-        )
     }
 }
 
@@ -332,6 +326,54 @@ private fun EditStoreCard(
 }
 
 // ---------------------------------------------------------------------------
+// AR 앵커 관리 진입 카드
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun AnchorsEntryCard(onClick: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(IndigoSoft),
+                contentAlignment = Alignment.Center,
+            ) { Text("🧭", fontSize = 20.sp) }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    "AR 콘텐츠 관리",
+                    color = TextPrimary,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    "매장 공간에 메뉴판·쿠폰·공지·NPC를 배치합니다.",
+                    color = TextMuted,
+                    fontSize = 12.sp,
+                )
+            }
+            Button(
+                onClick = onClick,
+                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Indigo),
+            ) { Text("열기", fontSize = 13.sp, fontWeight = FontWeight.Medium) }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Operation switches
 // ---------------------------------------------------------------------------
 
@@ -354,7 +396,7 @@ private fun OperationSettingsCard(
             onCheckedChange = onToggleActive,
         )
         SettingSwitchRow(
-            title = "승인 후 공개",
+            title = "방명록 승인 후 공개",
             // spec §8.8: default true — reflect that when the field is absent
             subtitle = "방문자 기록을 승인해야 공개됩니다.",
             checked = store.requireApproval ?: true,
@@ -425,83 +467,104 @@ private fun MetaInfoCard(store: Store) {
 
 @Composable
 private fun QrCard(
-    store: Store,
+    qrState: QrState,
     onCopy: (String) -> Unit,
-    onDownload: (String) -> Unit,
-    onOpenPublicUrl: (String) -> Unit,
+    onRetry: () -> Unit,
 ) {
     SectionCard {
-        SectionHeader(title = "QR 코드")
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(160.dp) // w-40 h-40
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color.White)
-                    .border(1.dp, CardBorder, RoundedCornerShape(8.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (store.qrUrl.isNotBlank()) {
-                    AsyncImage(
-                        model = store.qrUrl,
-                        contentDescription = "매장 QR 코드",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize().padding(8.dp),
-                    )
-                } else {
-                    Text("QR 없음", color = TextMuted, fontSize = 12.sp)
-                }
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                StatBlock("스캔 수", "${store.qrScanCount ?: 0} 회")
-                StatBlock("마지막 스캔", formatDateTime(store.qrLastScannedAt))
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            val publicUrl = store.publicUrl
-            OutlinedButton(
-                onClick = { publicUrl?.let(onOpenPublicUrl) },
-                enabled = !publicUrl.isNullOrBlank(),
-                shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.weight(1f),
-            ) { Text("방문자 화면", fontSize = 13.sp) }
-
-            Button(
-                onClick = { onDownload(store.qrUrl) },
-                enabled = store.qrUrl.isNotBlank(),
-                shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Indigo),
-                modifier = Modifier.weight(1f),
-            ) { Text("다운로드", fontSize = 13.sp) }
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        CopyableUrlRow(
-            label = "방문자 페이지 URL",
-            url = store.publicUrl,
-            onCopy = onCopy,
+        SectionHeader(title = "매장 QR 코드")
+        Text(
+            text = "관람객이 이 QR을 스캔하면 매장 방문자 페이지로 이동합니다.",
+            color = TextMuted,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(bottom = 12.dp),
         )
-        Spacer(Modifier.height(8.dp))
-        CopyableUrlRow(
-            label = "QR 리다이렉트 URL",
-            url = store.qrRedirectUrl,
-            onCopy = onCopy,
+
+        when (qrState) {
+            QrState.Idle, QrState.Loading -> QrLoadingBox()
+            is QrState.Error -> QrErrorBox(message = qrState.message, onRetry = onRetry)
+            is QrState.Loaded -> QrLoadedContent(qr = qrState.qr, onCopy = onCopy)
+        }
+    }
+}
+
+@Composable
+private fun QrLoadingBox() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.White)
+            .border(1.dp, CardBorder, RoundedCornerShape(12.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        CircularProgressIndicator(color = Indigo, strokeWidth = 2.dp)
+    }
+}
+
+@Composable
+private fun QrErrorBox(message: String, onRetry: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.White)
+            .border(1.dp, CardBorder, RoundedCornerShape(12.dp))
+            .padding(16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = message,
+                color = Danger,
+                fontSize = 13.sp,
+            )
+            Spacer(Modifier.height(8.dp))
+            TextButton(onClick = onRetry) {
+                Text("다시 시도", color = Indigo, fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun QrLoadedContent(qr: StoreQr, onCopy: (String) -> Unit) {
+    // 정사각형 크게 — 시연 시 관람객이 원거리에서도 스캔 가능해야 한다.
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.White)
+            .border(1.dp, CardBorder, RoundedCornerShape(12.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        AsyncImage(
+            model = qr.qrImageUrl,
+            contentDescription = "매장 QR 코드",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize().padding(16.dp),
         )
     }
+
+    Spacer(Modifier.height(12.dp))
+
+    Text(
+        text = "스캔 ${qr.scanCount}회",
+        color = TextPrimary,
+        fontSize = 14.sp,
+        fontWeight = FontWeight.SemiBold,
+    )
+
+    Spacer(Modifier.height(12.dp))
+
+    CopyableUrlRow(
+        label = "방문자 페이지 URL",
+        url = qr.landingUrl,
+        onCopy = onCopy,
+    )
 }
 
 @Composable
@@ -596,14 +659,6 @@ private fun LabeledField(label: String, content: @Composable () -> Unit) {
         Text(label, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(6.dp))
         content()
-    }
-}
-
-@Composable
-private fun StatBlock(label: String, value: String) {
-    Column {
-        Text(label, color = TextMuted, fontSize = 11.sp)
-        Text(value, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -842,40 +897,10 @@ private fun copyToClipboard(clipboard: ClipboardManager, text: String) {
     clipboard.setText(AnnotatedString(text))
 }
 
-private fun openUrl(context: Context, url: String) {
-    if (url.isBlank()) return
-    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-    runCatching { context.startActivity(intent) }
-}
-
-private fun enqueueDownload(context: Context, url: String, storeSlug: String): Boolean {
-    if (url.isBlank()) return false
-    val dm = ContextCompat.getSystemService(context, DownloadManager::class.java) ?: return false
-    val req = DownloadManager.Request(Uri.parse(url))
-        .setTitle("QR 코드")
-        .setDescription(storeSlug)
-        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-        .setDestinationInExternalPublicDir(
-            Environment.DIRECTORY_DOWNLOADS,
-            "qr-${storeSlug.ifBlank { "store" }}.png",
-        )
-    return runCatching { dm.enqueue(req) }.isSuccess
-}
-
 private fun formatDate(iso: String?): String {
     if (iso.isNullOrBlank()) return "-"
     return runCatching {
         OffsetDateTime.parse(iso)
             .format(DateTimeFormatter.ofPattern("yyyy.MM.dd", Locale.KOREAN))
-    }.getOrElse { "-" }
-}
-
-private fun formatDateTime(iso: String?): String {
-    if (iso.isNullOrBlank()) return "기록 없음"
-    return runCatching {
-        OffsetDateTime.parse(iso)
-            .format(DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm", Locale.KOREAN))
     }.getOrElse { "-" }
 }

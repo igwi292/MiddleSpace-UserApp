@@ -47,6 +47,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.middlespace.admin.data.model.StoreRecord
+import com.middlespace.admin.ui.records.AiInsights
+import com.middlespace.admin.ui.records.AnchorLocationRow
 import com.middlespace.admin.ui.records.ReportBadge
 import com.middlespace.admin.ui.records.StatusBadge
 import com.middlespace.admin.ui.records.statusLabel
@@ -266,7 +268,7 @@ private fun RecordsGrid(
 
 @Composable
 private fun RecordCard(record: StoreRecord, onClick: () -> Unit) {
-    val reportCount = record.reportCount ?: 0
+    val reportCount = record.reportCount
 
     Card(
         modifier = Modifier
@@ -277,13 +279,13 @@ private fun RecordCard(record: StoreRecord, onClick: () -> Unit) {
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
-            // Top: visitor + badges
+            // Top: author + badges
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = record.visitorName?.takeIf { it.isNotBlank() } ?: "익명",
+                    text = record.authorNickname?.takeIf { it.isNotBlank() } ?: "익명",
                     color = TextPrimary,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
@@ -310,6 +312,17 @@ private fun RecordCard(record: StoreRecord, onClick: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
             )
 
+            AnchorLocationRow(
+                anchor = record.anchor,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+
+            AiInsights(
+                keywords = record.aiKeywords,
+                sentiment = record.aiSentiment,
+                modifier = Modifier.padding(top = 10.dp),
+            )
+
             Spacer(Modifier.height(10.dp))
 
             Text(
@@ -330,7 +343,7 @@ private fun RecordDetailDialog(
     record: StoreRecord,
     onDismiss: () -> Unit,
 ) {
-    val reportCount = record.reportCount ?: 0
+    val reportCount = record.reportCount
 
     Dialog(onDismissRequest = onDismiss) {
         Card(
@@ -342,7 +355,7 @@ private fun RecordDetailDialog(
             Column(modifier = Modifier.padding(24.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = record.visitorName?.takeIf { it.isNotBlank() } ?: "익명",
+                        text = record.authorNickname?.takeIf { it.isNotBlank() } ?: "익명",
                         color = TextPrimary,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -373,6 +386,27 @@ private fun RecordDetailDialog(
                         color = TextPrimary,
                         fontSize = 14.sp,
                         lineHeight = 22.sp,
+                    )
+                }
+
+                AnchorLocationRow(
+                    anchor = record.anchor,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+
+                AiInsights(
+                    keywords = record.aiKeywords,
+                    sentiment = record.aiSentiment,
+                    modifier = Modifier.padding(top = 16.dp),
+                )
+
+                record.aiSummary?.takeIf { it.isNotBlank() }?.let { summary ->
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = "AI 요약: $summary",
+                        color = TextSecondary,
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp,
                     )
                 }
 

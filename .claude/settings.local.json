@@ -15,7 +15,16 @@
       "Bash(chmod +x /c/Users/rlaxo/MiddleSpace-Android/gradlew)",
       "Bash(./gradlew.bat --version)",
       "Bash(./gradlew.bat help *)",
-      "Bash(./gradlew.bat :app:compileDebugKotlin --no-daemon)"
+      "Bash(./gradlew.bat :app:compileDebugKotlin --no-daemon)",
+      "Bash(git *)",
+      "Bash(./gradlew.bat compileDebugKotlin --console=plain)",
+      "Bash(./gradlew.bat :app:compileDebugKotlin --no-daemon -q)",
+      "Bash(./gradlew.bat :app:compileDebugKotlin)",
+      "Bash(./gradlew.bat :app:compileDebugKotlin --rerun-tasks)",
+      "Bash(./gradlew.bat :app:assembleDebug)",
+      "Bash(./gradlew :app:compileDebugKotlin -q)",
+      "Bash(./gradlew :app:compileDebugKotlin)",
+      "Bash(./gradlew :app:compileDebugKotlin --rerun-tasks)"
     ]
   }
 }

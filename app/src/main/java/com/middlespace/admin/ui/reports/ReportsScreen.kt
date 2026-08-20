@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -59,6 +61,7 @@ private val TextSecondary = Color(0xFF374151)
 private val TextMuted = Color(0xFF6B7280)
 private val Indigo = Color(0xFF4F46E5)
 private val Danger = Color(0xFFEF4444)
+private val Success = Color(0xFF15803D)
 
 @Composable
 fun ReportsScreen(
@@ -105,6 +108,7 @@ fun ReportsScreen(
                             onHide = viewModel::hideReportedMemory,
                             onRequestDelete = { pendingDelete = it },
                             onDismiss = viewModel::dismissReport,
+                            onResolve = viewModel::resolveReport,
                         )
                     }
                 }
@@ -202,6 +206,7 @@ private fun ReportsList(
     onHide: (Report) -> Unit,
     onRequestDelete: (Report) -> Unit,
     onDismiss: (Report) -> Unit,
+    onResolve: (Report) -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -216,12 +221,14 @@ private fun ReportsList(
                 onHide = { onHide(report) },
                 onDelete = { onRequestDelete(report) },
                 onDismiss = { onDismiss(report) },
+                onResolve = { onResolve(report) },
             )
         }
         item { Spacer(Modifier.height(24.dp)) }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReportCard(
     report: Report,
@@ -230,6 +237,7 @@ private fun ReportCard(
     onHide: () -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
+    onResolve: () -> Unit,
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -309,10 +317,25 @@ private fun ReportCard(
                     val canHide = !isDeleted && !isHidden
                     val canDelete = !isDeleted
 
-                    Row(
+                    // 메모 조치가 필요 없다고 판단하면 [처리완료], 신고 자체를
+                    // 부적절하다고 보면 [반려]. 나머지는 메모까지 손대는 2단계 액션.
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
+                        SmallAction(
+                            label = "처리완료",
+                            accent = Success,
+                            enabled = !globallyLocked,
+                            onClick = onResolve,
+                        )
+                        SmallAction(
+                            label = "반려",
+                            accent = Indigo,
+                            enabled = !globallyLocked,
+                            onClick = onDismiss,
+                        )
                         if (canHide) {
                             SmallAction(
                                 label = "메모 숨김",
@@ -329,12 +352,6 @@ private fun ReportCard(
                                 onClick = onDelete,
                             )
                         }
-                        SmallAction(
-                            label = "신고 반려",
-                            accent = Indigo,
-                            enabled = !globallyLocked,
-                            onClick = onDismiss,
-                        )
                     }
                 }
             }

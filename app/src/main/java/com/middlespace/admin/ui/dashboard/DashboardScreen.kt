@@ -48,6 +48,7 @@ fun DashboardScreen(
     onNavigateToMyRecords: () -> Unit,
     onNavigateToReports: () -> Unit,
     onNavigateToProfile: () -> Unit,
+    onNavigateToSettings: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DashboardViewModel = viewModel(factory = DashboardViewModel.Factory),
 ) {
@@ -83,6 +84,7 @@ fun DashboardScreen(
             onNavigateToRecords = onNavigateToRecords,
             onNavigateToReports = onNavigateToReports,
             onNavigateToProfile = onNavigateToProfile,
+            onNavigateToSettings = onNavigateToSettings,
         )
 
         Spacer(Modifier.height(8.dp))
@@ -223,6 +225,7 @@ private fun QuickNav(
     onNavigateToRecords: () -> Unit,
     onNavigateToReports: () -> Unit,
     onNavigateToProfile: () -> Unit,
+    onNavigateToSettings: () -> Unit,
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -240,6 +243,7 @@ private fun QuickNav(
             NavRow("기록 관리", onNavigateToRecords)
             NavRow("신고 관리", onNavigateToReports)
             NavRow("프로필", onNavigateToProfile)
+            NavRow("설정", onNavigateToSettings)
         }
     }
 }

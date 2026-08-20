@@ -24,6 +24,7 @@ object TokenStore {
     fun get(): String? = ref.get()
 
     fun set(token: String?) {
+        android.util.Log.d("TokenStore", "set token=${token?.take(12)}")
         ref.set(token)
         _tokenFlow.value = token
     }

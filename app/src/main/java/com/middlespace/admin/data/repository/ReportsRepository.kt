@@ -21,7 +21,7 @@ class ReportsRepository(
         filter: ReportFilter,
         page: Int? = null,
     ): Result<List<Report>> = runCatching {
-        reportsApi.list(status = filter.serverStatus, page = page).results
+        reportsApi.list(status = filter.serverStatus, page = page).items
     }
 
     suspend fun updateReport(

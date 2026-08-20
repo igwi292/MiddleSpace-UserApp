@@ -47,6 +47,7 @@ class SessionViewModel(
     init {
         viewModelScope.launch {
             val restored = authRepository.restoreSession().isSuccess
+            android.util.Log.d("Session", "restored=$restored, token=${TokenStore.get()?.take(12)}")
             _state.value = if (restored) SessionState.Authenticated
                            else SessionState.Unauthenticated
 

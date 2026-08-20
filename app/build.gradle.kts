@@ -19,8 +19,14 @@ android {
 
     buildTypes {
         debug {
-            // Android 에뮬레이터에서 호스트 머신의 127.0.0.1:8000 은 10.0.2.2:8000
-            buildConfigField("String", "API_BASE_URL", "\"http://192.168.0.2:8000/api/\"")
+            // ngrok 무료 플랜 터널: 로컬 Django 서버(127.0.0.1:8000)를 외부에서 접근하기 위해
+            // 사용. HTTPS 이므로 usesCleartextTraffic 제거 여부는 필요 시 별도 검토.
+            // 헤더 ngrok-skip-browser-warning: true 로 무료 플랜 경고 페이지를 우회한다.
+            buildConfigField(
+                "String",
+                "API_BASE_URL",
+                "\"https://diaphragm-control-disobey.ngrok-free.dev/api/\""
+            )
             isMinifyEnabled = false
         }
         release {

@@ -66,6 +66,7 @@ class PersistentCookieJar(context: Context) : CookieJar {
     }
 
     override fun loadForRequest(url: HttpUrl): List<Cookie> {
+        android.util.Log.d("CookieJar", "load for ${url.encodedPath}, cache size=${cache.size}")
         val now = System.currentTimeMillis()
         val matches = mutableListOf<Cookie>()
         val expired = mutableListOf<String>()

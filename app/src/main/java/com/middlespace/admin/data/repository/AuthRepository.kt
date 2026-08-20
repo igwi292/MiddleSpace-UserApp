@@ -33,10 +33,21 @@ class AuthRepository(
      * refresh cookie. Returns success if a fresh access token was obtained.
      * A failure here is expected on first launch or after cookie expiry —
      * callers should treat it as "no session" rather than an error.
+     *
+     * Routes through [ApiClient.tokenRefresher] so this call shares its
+     * mutex with [com.middlespace.admin.data.network.TokenAuthenticator]:
+     * if a 401-triggered refresh is already in flight, we wait for it and
+     * reuse its access token instead of firing a second /refresh/ (which the
+     * backend would reject, since the first call already rotated the refresh
+     * token).
      */
     suspend fun restoreSession(): Result<Unit> = runCatching {
-        val response = authApi.refresh()
-        ApiClient.onLoginSuccess(response.access)
+        val access = ApiClient.tokenRefresher.refresh(staleToken = null)
+            ?: throw IOException("session restore failed")
+        // TokenStore is already updated inside the refresher; onLoginSuccess
+        // additionally resets TokenAuthenticator's failure latch, which is
+        // the invariant AuthRepository owes its callers.
+        ApiClient.onLoginSuccess(access)
     }
 
     /** POST /logout/. Clears local session regardless of server outcome so a
@@ -70,8 +81,14 @@ class AuthRepository(
             authApi.confirmPasswordReset(ConfirmPasswordResetRequest(token, newPassword))
         }
 
+    /**
+     * 이메일 인증 성공 시 서버가 access 토큰(+ HttpOnly refresh 쿠키)을 함께 내려주므로
+     * 여기서 ApiClient에 토큰을 설치한다. TokenStore가 갱신되면 SessionViewModel이
+     * 이를 감지해 즉시 Authenticated 그래프로 전환한다 — 별도의 로그인 단계가 필요 없다.
+     */
     suspend fun verifyEmail(token: String): Result<Unit> = runCatching {
-        authApi.verifyEmail(VerifyEmailRequest(token))
+        val response = authApi.verifyEmail(VerifyEmailRequest(token))
+        ApiClient.onLoginSuccess(response.access)
     }
 
     suspend fun resendVerificationEmail(email: String): Result<Unit> = runCatching {

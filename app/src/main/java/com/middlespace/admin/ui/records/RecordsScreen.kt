@@ -206,7 +206,7 @@ private fun RecordCard(
     onHide: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val isReported = (record.reportCount ?: 0) > 0
+    val isReported = record.reportCount > 0
     val containerColor = if (isReported) ReportedRowTint else Color.White
 
     Card(
@@ -216,22 +216,23 @@ private fun RecordCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
-            // Row 1: store name + status/report badges
+            // Row 1: author (owner scope는 항상 단일 매장이라 매장명은 생략)
+            //         + 신고 뱃지 + 상태 뱃지
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = record.storeName.ifBlank { "-" },
-                    color = TextSecondary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
+                    text = record.authorNickname?.takeIf { it.isNotBlank() } ?: "익명",
+                    color = TextPrimary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (isReported) {
-                    ReportBadge(count = record.reportCount ?: 0)
+                    ReportBadge(count = record.reportCount)
                     Spacer(Modifier.size(6.dp))
                 }
                 StatusBadge(status = record.status)
@@ -249,19 +250,24 @@ private fun RecordCard(
                 overflow = TextOverflow.Ellipsis,
             )
 
+            // AR 위치 라인 — anchor null이면 아무 것도 안 그림
+            AnchorLocationRow(
+                anchor = record.anchor,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+
+            // Row 3: AI 결과 (감성 + 키워드) — 비어 있으면 아무것도 그리지 않음
+            AiInsights(
+                keywords = record.aiKeywords,
+                sentiment = record.aiSentiment,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+
             Spacer(Modifier.height(8.dp))
 
-            // Row 3: visitor + date
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = record.visitorName?.takeIf { it.isNotBlank() } ?: "익명",
-                    color = TextMuted,
-                    fontSize = 12.sp,
-                    modifier = Modifier.weight(1f),
-                )
+            // Row 4: date
+            Row(modifier = Modifier.fillMaxWidth()) {
+                Spacer(Modifier.weight(1f))
                 Text(
                     text = formatDate(record.createdAt),
                     color = TextMuted,
@@ -269,7 +275,7 @@ private fun RecordCard(
                 )
             }
 
-            // Row 4: conditional actions.
+            // Row 5: conditional actions.
             val canApprove = record.status != RecordStatus.APPROVED && !record.isDeleted
             val canHide    = record.status != RecordStatus.HIDDEN   && !record.isDeleted
             val canDelete  = !record.isDeleted

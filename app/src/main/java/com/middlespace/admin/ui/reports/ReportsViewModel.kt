@@ -11,6 +11,7 @@ import com.middlespace.admin.data.network.ApiClient
 import com.middlespace.admin.data.repository.RecordsRepository
 import com.middlespace.admin.data.repository.ReportFilter
 import com.middlespace.admin.data.repository.ReportsRepository
+import com.middlespace.admin.ui.common.buildErrorMessage
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -85,11 +86,14 @@ class ReportsViewModel(
                         it.copy(phase = ReportsPhase.Loaded, reports = reports)
                     }
                 }
-                .onFailure {
+                .onFailure { t ->
                     _uiState.update {
                         it.copy(
                             phase = ReportsPhase.Error,
-                            errorMessage = "신고 목록을 불러오지 못했습니다.",
+                            errorMessage = buildErrorMessage(
+                                "신고 목록을 불러오지 못했습니다.",
+                                t,
+                            ),
                         )
                     }
                 }
@@ -155,6 +159,21 @@ class ReportsViewModel(
         )
         if (result.isFailure) {
             _events.send(ReportsEvent.ShowSnackbar("신고 반려에 실패했습니다."))
+        }
+    }
+
+    /**
+     * Single-step: 신고 자체만 처리완료로 표시. 메모는 손대지 않는다 — 실제
+     * 삭제/숨김이 필요 없다고 판단한 케이스(중복 신고, 낮은 심각도 등)에 씀.
+     * 별도 action 값 없이 status만 보낸다.
+     */
+    fun resolveReport(report: Report) = performProcessing(report.id) {
+        val result = reportsRepository.updateReport(
+            id = report.id,
+            status = ReportStatus.RESOLVED,
+        )
+        if (result.isFailure) {
+            _events.send(ReportsEvent.ShowSnackbar("처리완료 표시에 실패했습니다."))
         }
     }
 

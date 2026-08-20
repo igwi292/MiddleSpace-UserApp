@@ -8,6 +8,7 @@ import com.middlespace.admin.data.model.StoreRecord
 import com.middlespace.admin.data.network.ApiClient
 import com.middlespace.admin.data.repository.RecordFilter
 import com.middlespace.admin.data.repository.RecordsRepository
+import com.middlespace.admin.ui.common.buildErrorMessage
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,11 +65,14 @@ class RecordsViewModel(
                         it.copy(phase = RecordsPhase.Loaded, records = records)
                     }
                 }
-                .onFailure {
+                .onFailure { t ->
                     _uiState.update {
                         it.copy(
                             phase = RecordsPhase.Error,
-                            errorMessage = "기록을 불러오지 못했습니다.",
+                            errorMessage = buildErrorMessage(
+                                "기록을 불러오지 못했습니다.",
+                                t,
+                            ),
                         )
                     }
                 }

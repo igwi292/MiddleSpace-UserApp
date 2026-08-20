@@ -6,9 +6,11 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.middlespace.admin.data.model.CreateStoreRequest
 import com.middlespace.admin.data.model.Store
+import com.middlespace.admin.data.model.StoreQr
 import com.middlespace.admin.data.model.UpdateStoreRequest
 import com.middlespace.admin.data.network.ApiClient
 import com.middlespace.admin.data.repository.StoreRepository
+import com.middlespace.admin.ui.common.buildErrorMessage
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,7 +41,16 @@ data class StoresUiState(
     /** True while the create-store request is in flight. */
     val creating: Boolean = false,
     val errorMessage: String? = null,
+    /** 시연용 QR 카드 상태. 매장 로드 성공 시 자동으로 채워진다. */
+    val qr: QrState = QrState.Idle,
 )
+
+sealed interface QrState {
+    data object Idle : QrState
+    data object Loading : QrState
+    data class Loaded(val qr: StoreQr) : QrState
+    data class Error(val message: String) : QrState
+}
 
 sealed interface StoresEvent {
     data class ShowSnackbar(val message: String) : StoresEvent
@@ -58,7 +69,9 @@ class StoresViewModel(
     init { load() }
 
     fun load() {
-        _uiState.update { it.copy(phase = StoresPhase.Loading, errorMessage = null) }
+        _uiState.update {
+            it.copy(phase = StoresPhase.Loading, errorMessage = null, qr = QrState.Idle)
+        }
         viewModelScope.launch {
             storeRepository.fetchMyStore()
                 .onSuccess { store ->
@@ -69,12 +82,45 @@ class StoresViewModel(
                             draft = null,
                         )
                     }
+                    // 매장이 있으면 QR을 이어서 자동 로드 — 시연 진입점이라
+                    // 사용자가 별도 액션 없이 바로 볼 수 있어야 한다.
+                    store?.slug?.takeIf { it.isNotBlank() }?.let { loadQr(it) }
                 }
-                .onFailure {
+                .onFailure { t ->
                     _uiState.update {
                         it.copy(
                             phase = StoresPhase.Error,
-                            errorMessage = "매장 정보를 불러오지 못했습니다.",
+                            errorMessage = buildErrorMessage(
+                                "매장 정보를 불러오지 못했습니다.",
+                                t,
+                            ),
+                        )
+                    }
+                }
+        }
+    }
+
+    /**
+     * QR만 재요청. 상세 카드의 [다시 시도] 버튼에서 사용. slug가 없으면(=매장이
+     * 없거나 아직 로드 전) 무시한다.
+     */
+    fun retryQr() {
+        val slug = _uiState.value.store?.slug ?: return
+        if (slug.isBlank()) return
+        loadQr(slug)
+    }
+
+    private fun loadQr(slug: String) {
+        _uiState.update { it.copy(qr = QrState.Loading) }
+        viewModelScope.launch {
+            storeRepository.fetchQr(slug)
+                .onSuccess { qr -> _uiState.update { it.copy(qr = QrState.Loaded(qr)) } }
+                .onFailure { t ->
+                    _uiState.update {
+                        it.copy(
+                            qr = QrState.Error(
+                                buildErrorMessage("QR 코드를 불러오지 못했습니다.", t)
+                            )
                         )
                     }
                 }
@@ -210,12 +256,6 @@ class StoresViewModel(
         }
     }
 
-    fun notifyDownloadStarted() {
-        viewModelScope.launch {
-            _events.send(StoresEvent.ShowSnackbar("QR 코드 다운로드를 시작했습니다."))
-        }
-    }
-
     companion object {
         val Factory = viewModelFactory {
             initializer {
@@ -224,3 +264,4 @@ class StoresViewModel(
         }
     }
 }
+

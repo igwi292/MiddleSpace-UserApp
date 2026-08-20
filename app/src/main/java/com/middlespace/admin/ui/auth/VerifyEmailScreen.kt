@@ -34,12 +34,16 @@ fun VerifyEmailScreen(
         AuthCard(modifier = modifier) {
             when (state.phase) {
                 VerifyEmailPhase.Loading -> LoadingView()
+                // 서버가 access 토큰을 함께 내려주면 TokenStore가 갱신되고
+                // SessionViewModel이 곧바로 Authenticated 그래프로 스왑하므로
+                // 이 화면은 잠깐 스쳐 지나갈 뿐이다. 만약 서버가 어떤 이유로
+                // 토큰을 실어주지 못하면 아래 버튼이 fallback 로그인 경로가 된다.
                 VerifyEmailPhase.Success -> ResultView(
                     iconChar = "✓",
                     iconColor = AuthSuccess,
                     iconBg = AuthSuccessSoft,
                     title = "이메일 인증 완료",
-                    body = "이제 로그인하실 수 있습니다.",
+                    body = "잠시 후 대시보드로 이동합니다.",
                     onNavigateToLogin = onNavigateToLogin,
                 )
                 VerifyEmailPhase.Error -> ResultView(

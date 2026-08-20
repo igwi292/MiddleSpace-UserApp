@@ -2,6 +2,7 @@ package com.middlespace.admin.data.repository
 
 import com.middlespace.admin.data.model.CreateStoreRequest
 import com.middlespace.admin.data.model.Store
+import com.middlespace.admin.data.model.StoreQr
 import com.middlespace.admin.data.model.UpdateStoreRequest
 import com.middlespace.admin.data.model.toStore
 import com.middlespace.admin.data.network.StoresApi
@@ -11,18 +12,17 @@ class StoreRepository(
 ) {
 
     /**
-     * Two-step fetch (spec §10.1). The list endpoint is lightweight — it
-     * omits `qr_url`, `business_number`, and other fields the screen needs.
-     * We call list first to discover the owner's slug, then hit the detail
-     * endpoint to get the full record.
+     * Two-step fetch (spec §10.1). 목록은 경량 스키마(place_id·slug·name 등)만
+     * 오므로, 목록에서 owner의 slug만 뽑아 상세를 다시 호출해 전체 필드를 얻는다.
+     * 상세 조회 키는 `slug` — place_id를 쓰면 404가 난다.
      *
      * Returns `Result.success(null)` if the user has no store yet. That is a
      * valid state, not an error, and the screen distinguishes it from a
      * failed request (spec §10.9).
      */
     suspend fun fetchMyStore(): Result<Store?> = runCatching {
-        val list = storesApi.list()
-        val firstSlug = list.results.firstOrNull()?.slug ?: return@runCatching null
+        val firstSlug = storesApi.list().results.firstOrNull()?.slug
+            ?: return@runCatching null
         storesApi.detail(firstSlug).toStore()
     }
 
@@ -36,5 +36,13 @@ class StoreRepository(
      */
     suspend fun update(slug: String, request: UpdateStoreRequest): Result<Store> = runCatching {
         storesApi.update(slug, request).toStore()
+    }
+
+    /**
+     * QR 카드용. 상세 응답의 qr_url과는 별개 소스 — 시연 시 관람객이 스캔하는
+     * 최신 이미지/랜딩 URL과 누적 스캔 수를 함께 돌려준다.
+     */
+    suspend fun fetchQr(slug: String): Result<StoreQr> = runCatching {
+        storesApi.qr(slug)
     }
 }

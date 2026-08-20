@@ -22,8 +22,18 @@ object AppRoutes {
     const val REPORTS = "reports"
     const val PROFILE = "profile"
     const val SETTINGS = "settings"
+    // /{slug} 은 path arg, storeName 은 앱바 표시용 optional query arg
+    const val STORE_ANCHORS = "store-anchors"
 
-    // ---- Query-arg names ----
+    // ---- Path/Query-arg names ----
     const val ARG_TOKEN = "token"
     const val ARG_EMAIL = "email"
+    const val ARG_SLUG = "slug"
+    const val ARG_STORE_NAME = "storeName"
+
+    // ---- Deep-link scheme ----
+    // Matches the <data android:scheme=".."/> declared for MainActivity in
+    // AndroidManifest.xml. Kept as a constant so navDeepLink() patterns can
+    // share the same value.
+    const val DEEP_LINK_SCHEME = "middlespace"
 }

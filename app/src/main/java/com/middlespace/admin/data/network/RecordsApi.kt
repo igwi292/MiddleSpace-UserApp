@@ -1,6 +1,6 @@
 package com.middlespace.admin.data.network
 
-import com.middlespace.admin.data.model.PaginatedResponse
+import com.middlespace.admin.data.model.ItemsResponse
 import com.middlespace.admin.data.model.StoreRecord
 import retrofit2.http.DELETE
 import retrofit2.http.GET
@@ -23,11 +23,15 @@ import retrofit2.http.Query
  */
 interface RecordsApi {
 
+    // reports/anchors와 동일 컨벤션으로 `{"items": [...]}` 형태를 우선하되,
+    // 페이지네이션이 켜지면 자동으로 흡수하도록 [ItemsResponse]로 받는다.
+    // StoreRecord 필드 셋이 서버와 어긋나면 파싱 실패 시 DEBUG 빌드에 원문
+    // 메시지가 노출된다 — 그때 모델을 실제 페이로드에 맞춰 조정할 것.
     @GET("v1/owner/memories/")
     suspend fun list(
         @Query("status") status: String? = null,
         @Query("page") page: Int? = null,
-    ): PaginatedResponse<StoreRecord>
+    ): ItemsResponse<StoreRecord>
 
     @POST("v1/owner/memories/{uuid}/approve/")
     suspend fun approve(@Path("uuid") uuid: String)

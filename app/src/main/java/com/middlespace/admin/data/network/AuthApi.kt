@@ -40,8 +40,10 @@ interface AuthApi {
     @POST("v1/owner/auth/password/reset/confirm/")
     suspend fun confirmPasswordReset(@Body body: ConfirmPasswordResetRequest)
 
+    // 인증 성공 시 access 토큰을 반환하고 refresh 토큰은 HttpOnly 쿠키로 내려준다.
+    // 클라이언트는 이 토큰을 TokenStore에 저장해 즉시 Authenticated 상태로 전환한다.
     @POST("v1/owner/auth/verify-email/confirm/")
-    suspend fun verifyEmail(@Body body: VerifyEmailRequest)
+    suspend fun verifyEmail(@Body body: VerifyEmailRequest): TokenResponse
 
     @POST("v1/owner/auth/verify-email/request/")
     suspend fun resendVerificationEmail(@Body body: EmailRequest)

@@ -8,45 +8,37 @@ import okhttp3.Route
 import java.io.IOException
 
 /**
- * Handles 401 responses by refreshing the access token via the HttpOnly
- * refresh cookie and retrying the failed request exactly once.
+ * Handles 401 responses by delegating to [TokenRefresher] and retrying the
+ * failed request with the new access token.
  *
- * Design choices (per spec §10.6):
+ *  - **Single-flight refresh.** The mutex + coalescing check lives in
+ *    [TokenRefresher] and is shared with [com.middlespace.admin.data.repository.AuthRepository.restoreSession].
+ *    Concurrent 401s (and a simultaneous session-restore call) all funnel
+ *    through the same primitive so /refresh/ fires once. Without this, the
+ *    backend's rotate-and-blacklist policy would 401 the losing caller and
+ *    kick the user to /login.
  *
- *  - **Loop prevention.** OkHttp calls [authenticate] again if the retried
- *    request still returns 401. We walk the [Response.priorResponse] chain
- *    and bail after depth ≥ 2, which is the equivalent of client.ts' `_retry`
- *    flag. Without this, a permanently expired refresh cookie would spin
- *    forever.
+ *  - **Loop guard.** OkHttp calls [authenticate] again if the retried request
+ *    still returns 401. We walk the [Response.priorResponse] chain and bail
+ *    once the count exceeds 2 — this lets one refresh retry, and one
+ *    coalesced retry on top of that, then stops.
  *
- *  - **Queue / coalescing.** Every 401 in the app hits the *same* Authenticator
- *    instance concurrently. We serialize entry with a monitor and, before
- *    doing a network refresh, check whether TokenStore already holds a token
- *    newer than the one the failing request carried. If so, the "queued"
- *    caller simply retries with the fresh token instead of triggering another
- *    /refresh/ round-trip. This gives us the same behavior as the JS promise
- *    queue in client.ts without any callback bookkeeping.
+ *  - **Non-recursive refresh.** [TokenRefresher] uses [AuthApi], which is
+ *    bound to a Retrofit instance that does NOT install this Authenticator
+ *    (see [ApiClient]) — otherwise /refresh/'s own 401 would recurse.
  *
- *  - **Non-recursive refresh.** [authApi] is bound to a Retrofit instance
- *    that does NOT install this Authenticator (see [ApiClient]) — otherwise
- *    a 401 from /refresh/ itself would recurse.
- *
- *  - **onRefreshFailed.** Invoked once when refresh returns a non-2xx or
- *    throws, so the app layer can wipe local session state and route to
- *    /login. Never invoked from inside the lock.
+ *  - **onRefreshFailed.** Invoked once when the refresher returns null or the
+ *    loop guard trips, so the app layer can wipe local session state and
+ *    route to /login. Never invoked from inside the refresh critical section.
  */
 class TokenAuthenticator(
-    private val tokenStore: TokenStore,
-    private val authApi: AuthApi,
+    private val refresher: TokenRefresher,
     private val onRefreshFailed: () -> Unit,
 ) : Authenticator {
 
-    private val lock = Any()
-
     @Throws(IOException::class)
     override fun authenticate(route: Route?, response: Response): Request? {
-        // 1) Loop guard — we've already retried once and still got 401.
-        if (priorResponseCount(response) >= 1) {
+        if (priorResponseCount(response) > 2) {
             notifyFailedOnce()
             return null
         }
@@ -57,40 +49,16 @@ class TokenAuthenticator(
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
 
-        val newToken: String = synchronized(lock) {
-            // 2) Coalesce: if another concurrent request already refreshed the
-            //    token while we waited on the monitor, just reuse it.
-            val current = tokenStore.get()
-            if (!current.isNullOrEmpty() && current != failedToken) {
-                return@synchronized current
-            }
-
-            // 3) Perform the actual refresh. The interceptor chain that
-            //    Authenticator runs on is a background OkHttp thread, so a
-            //    blocking coroutine call here is fine and preserves the
-            //    "no in-flight refresh > 1" invariant.
-            val refreshed = try {
-                runBlocking { authApi.refresh().access }
-            } catch (t: Throwable) {
-                tokenStore.clear()
-                notifyFailedOnce()
-                return null
-            }
-
-            if (refreshed.isBlank()) {
-                tokenStore.clear()
-                notifyFailedOnce()
-                return null
-            }
-
-            tokenStore.set(refreshed)
-            refreshed
+        // runBlocking is safe here: authenticate() runs on OkHttp's dispatcher
+        // thread (not the main thread), and TokenRefresher's inner /refresh/
+        // call uses a *separate* OkHttpClient (authClient), so there's no
+        // dispatcher self-deadlock.
+        val newToken = runBlocking { refresher.refresh(failedToken) }
+        if (newToken.isNullOrEmpty()) {
+            notifyFailedOnce()
+            return null
         }
 
-        // 4) Retry the original request with the fresh Bearer token. We
-        //    replace the header explicitly rather than relying on
-        //    AuthInterceptor to avoid a race where TokenStore is cleared
-        //    between the synchronized block and the retry.
         return response.request.newBuilder()
             .header("Authorization", "Bearer $newToken")
             .build()
@@ -108,9 +76,10 @@ class TokenAuthenticator(
 
     // Guard against multiple concurrent 401s all firing the failure callback.
     @Volatile private var failureReported = false
+    private val failureLock = Any()
     private fun notifyFailedOnce() {
         if (failureReported) return
-        synchronized(lock) {
+        synchronized(failureLock) {
             if (failureReported) return
             failureReported = true
         }
