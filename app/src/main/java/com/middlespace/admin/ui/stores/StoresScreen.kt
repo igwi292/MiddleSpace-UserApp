@@ -66,17 +66,16 @@ import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-// Tailwind-derived tokens; kept local to avoid pulling in a theme file yet.
-private val BgGray = Color(0xFFF9FAFB)
-private val CardBorder = Color(0xFFF3F4F6)
-private val TextPrimary = Color(0xFF111827)
-private val TextSecondary = Color(0xFF374151)
-private val TextMuted = Color(0xFF6B7280)
-private val InputBorder = Color(0xFFD1D5DB)
-private val Indigo = Color(0xFF4F46E5)
-private val IndigoSoft = Color(0xFFEEF2FF)
-private val Danger = Color(0xFFEF4444)
-private val GraySwitchTrack = Color(0xFFD1D5DB)
+private val BgGray = Color(0xFFF7F0E6)
+private val CardBorder = Color(0xFFE1D4C5)
+private val TextPrimary = Color(0xFF2B211C)
+private val TextSecondary = Color(0xFF6E5B50)
+private val TextMuted = Color(0xFF806E63)
+private val InputBorder = Color(0xFFE1D4C5)
+private val Indigo = Color(0xFF8C5A3C)
+private val IndigoSoft = Color(0xFFF2E7DA)
+private val Danger = Color(0xFFE88361)
+private val GraySwitchTrack = Color(0xFFE1D4C5)
 
 @Composable
 fun StoresScreen(

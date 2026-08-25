@@ -28,17 +28,16 @@ import com.middlespace.admin.data.model.MemoryAnchor
 import com.middlespace.admin.data.model.RecordStatus
 import java.util.Locale
 
-// Palette from spec §8.9 — shared across RecordsScreen and MyRecordsScreen
-// so both screens render the same badge for the same status.
+// Shared cafe status palette used by RecordsScreen and MyRecordsScreen.
 
 internal data class BadgeColors(val bg: Color, val fg: Color)
 
 internal fun statusBadgeColors(status: RecordStatus): BadgeColors = when (status) {
-    RecordStatus.PENDING  -> BadgeColors(Color(0xFFFEF9C3), Color(0xFF854D0E)) // yellow-100/800
-    RecordStatus.APPROVED -> BadgeColors(Color(0xFFDCFCE7), Color(0xFF166534)) // green-100/800
-    RecordStatus.HIDDEN   -> BadgeColors(Color(0xFFF3F4F6), Color(0xFF1F2937)) // gray-100/800
-    RecordStatus.REJECTED -> BadgeColors(Color(0xFFFFEDD5), Color(0xFF9A3412)) // orange-100/800
-    RecordStatus.DELETED  -> BadgeColors(Color(0xFFFEE2E2), Color(0xFF991B1B)) // red-100/800
+    RecordStatus.PENDING  -> BadgeColors(Color(0xFFF2D7B6), Color(0xFF8C5A3C))
+    RecordStatus.APPROVED -> BadgeColors(Color(0xFFDDEBE5), Color(0xFF397C68))
+    RecordStatus.HIDDEN   -> BadgeColors(Color(0xFFF2E7DA), Color(0xFF2B211C))
+    RecordStatus.REJECTED -> BadgeColors(Color(0xFFFFE3D9), Color(0xFF8C3F2A))
+    RecordStatus.DELETED  -> BadgeColors(Color(0xFFFFE3D9), Color(0xFF6D2D1E))
 }
 
 internal fun statusLabel(status: RecordStatus): String = when (status) {
@@ -67,12 +66,12 @@ internal fun ReportBadge(count: Int) {
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(Color(0xFFFEE2E2)) // red-100
+            .background(Color(0xFFFFE3D9))
             .padding(horizontal = 8.dp, vertical = 2.dp),
     ) {
         Text(
             text = "🚨 신고 $count",
-            color = Color(0xFF991B1B),
+            color = Color(0xFF6D2D1E),
             fontSize = 11.sp,
             fontWeight = FontWeight.Medium,
         )
@@ -87,13 +86,13 @@ private data class SentimentStyle(val dot: Color, val bg: Color, val label: Stri
 
 private fun sentimentStyle(sentiment: AiSentiment): SentimentStyle = when (sentiment) {
     AiSentiment.POSITIVE -> SentimentStyle(
-        dot = Color(0xFF16A34A), bg = Color(0xFFDCFCE7), label = "긍정",
+        dot = Color(0xFF397C68), bg = Color(0xFFDDEBE5), label = "긍정",
     )
     AiSentiment.NEUTRAL -> SentimentStyle(
-        dot = Color(0xFF6B7280), bg = Color(0xFFF3F4F6), label = "중립",
+        dot = Color(0xFF6E5B50), bg = Color(0xFFF2E7DA), label = "중립",
     )
     AiSentiment.NEGATIVE -> SentimentStyle(
-        dot = Color(0xFFDC2626), bg = Color(0xFFFEE2E2), label = "부정",
+        dot = Color(0xFFE88361), bg = Color(0xFFFFE3D9), label = "부정",
     )
 }
 
@@ -118,15 +117,15 @@ internal fun AiInsights(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFFF5F3FF))                    // violet-50
-            .border(1.dp, Color(0xFFDDD6FE), RoundedCornerShape(10.dp))  // violet-200
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0xFFF2E7DA))
+            .border(1.dp, Color(0xFFE1D4C5), RoundedCornerShape(12.dp))
             .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = "🤖 AI 분석",
-                color = Color(0xFF5B21B6),                    // violet-800
+                color = Color(0xFF8C5A3C),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
@@ -160,7 +159,7 @@ internal fun AnchorLocationRow(
     if (anchor == null) return
     Text(
         text = "📍 AR 위치 " + formatCoords(anchor),
-        color = Color(0xFF6B7280), // gray-500
+        color = Color(0xFF6E5B50),
         fontSize = 11.sp,
         modifier = modifier,
     )
@@ -204,13 +203,13 @@ private fun KeywordChip(text: String) {
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(Color(0xFFEEF2FF))       // indigo-50
-            .border(1.dp, Color(0xFFC7D2FE), RoundedCornerShape(999.dp)) // indigo-200
+            .background(Color(0xFFF2D7B6))
+            .border(1.dp, Color(0xFFD69A5D), RoundedCornerShape(999.dp))
             .padding(horizontal = 8.dp, vertical = 3.dp),
     ) {
         Text(
             text = "#$text",
-            color = Color(0xFF3730A3),          // indigo-800
+            color = Color(0xFF8C5A3C),
             fontSize = 11.sp,
             fontWeight = FontWeight.Medium,
         )

@@ -42,15 +42,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 
-// ---- Tailwind-inspired palette (kept local so this screen doesn't depend on
-// ---- an app-wide MaterialTheme that hasn't been set up yet).
-private val BackgroundGray = Color(0xFFF9FAFB) // gray-50
-private val TextPrimary = Color(0xFF111827)    // gray-900
-private val TextMuted = Color(0xFF6B7280)      // gray-500
-private val InputBorder = Color(0xFFD1D5DB)    // gray-300
-private val IndigoPrimary = Color(0xFF4F46E5)  // indigo-600
-private val IndigoPrimaryPressed = Color(0xFF4338CA) // indigo-700
-private val ErrorRed = Color(0xFFEF4444)       // red-500
+private val BackgroundGray = Color(0xFFF7F0E6)
+private val TextPrimary = Color(0xFF2B211C)
+private val TextMuted = Color(0xFF6E5B50)
+private val InputBorder = Color(0xFFE1D4C5)
+private val IndigoPrimary = Color(0xFF8C5A3C)
+private val IndigoPrimaryPressed = Color(0xFF73462F)
+private val ErrorRed = Color(0xFFE88361)
 
 @Composable
 fun LoginScreen(
@@ -109,11 +107,9 @@ private fun LoginCard(
         modifier = modifier
             .fillMaxWidth()
             .widthIn(max = 384.dp),
-        // rounded-2xl ≈ 16dp
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        // shadow-sm feel — subtle, not floating
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFDFC)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
         Column(
             modifier = Modifier

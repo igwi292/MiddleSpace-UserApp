@@ -49,7 +49,7 @@ fun VerifyEmailScreen(
                 VerifyEmailPhase.Error -> ResultView(
                     iconChar = "✕",
                     iconColor = AuthDanger,
-                    iconBg = Color(0xFFFEE2E2),
+                    iconBg = Color(0xFFFFE3D9),
                     title = "이메일 인증 실패",
                     body = "링크가 만료되었거나 유효하지 않습니다. 새 인증 메일을 요청해주세요.",
                     onNavigateToLogin = onNavigateToLogin,

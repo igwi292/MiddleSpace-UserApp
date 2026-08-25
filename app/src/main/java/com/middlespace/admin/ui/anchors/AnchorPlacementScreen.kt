@@ -75,18 +75,17 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.middlespace.admin.data.model.Anchor
 import kotlin.math.roundToInt
 
-// StoresScreen과 톤 맞춘 로컬 팔레트.
-private val BgGray = Color(0xFFF9FAFB)
-private val TextPrimary = Color(0xFF111827)
-private val TextSecondary = Color(0xFF374151)
-private val TextMuted = Color(0xFF6B7280)
-private val InputBorder = Color(0xFFD1D5DB)
-private val Indigo = Color(0xFF4F46E5)
-private val IndigoSoft = Color(0xFFEEF2FF)
-private val Danger = Color(0xFFEF4444)
-private val GridLine = Color(0xFFE5E7EB)
-private val GridBg = Color(0xFFF9FAFB)
-private val OriginColor = Color(0xFF6366F1)
+private val BgGray = Color(0xFFF7F0E6)
+private val TextPrimary = Color(0xFF2B211C)
+private val TextSecondary = Color(0xFF6E5B50)
+private val TextMuted = Color(0xFF806E63)
+private val InputBorder = Color(0xFFE1D4C5)
+private val Indigo = Color(0xFF8C5A3C)
+private val IndigoSoft = Color(0xFFF2E7DA)
+private val Danger = Color(0xFFE88361)
+private val GridLine = Color(0xFFE1D4C5)
+private val GridBg = Color(0xFFFFFDFC)
+private val OriginColor = Color(0xFFD69A5D)
 
 private data class TypeMeta(
     val key: String,

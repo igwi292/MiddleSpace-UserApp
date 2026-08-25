@@ -33,12 +33,12 @@ import com.middlespace.admin.data.model.DashboardStats
 import java.text.NumberFormat
 import java.util.Locale
 
-private val BgGray = Color(0xFFF9FAFB)
-private val TextPrimary = Color(0xFF111827)
-private val TextMuted = Color(0xFF6B7280)
-private val Indigo = Color(0xFF4F46E5)
-private val SubGreen = Color(0xFF16A34A) // green-600, matches spec's sub color
-private val Danger = Color(0xFFEF4444)
+private val BgGray = Color(0xFFF7F0E6)
+private val TextPrimary = Color(0xFF2B211C)
+private val TextMuted = Color(0xFF6E5B50)
+private val Indigo = Color(0xFF8C5A3C)
+private val SubGreen = Color(0xFF397C68)
+private val Danger = Color(0xFFE88361)
 
 @Composable
 fun DashboardScreen(

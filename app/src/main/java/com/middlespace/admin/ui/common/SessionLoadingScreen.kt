@@ -16,12 +16,12 @@ fun SessionLoadingScreen() {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF9FAFB)), // gray-50
+            .background(Color(0xFFF7F0E6)),
         contentAlignment = Alignment.Center,
     ) {
         CircularProgressIndicator(
             modifier = Modifier.size(32.dp),
-            color = Color(0xFF4F46E5), // indigo-600
+            color = Color(0xFF8C5A3C),
             strokeWidth = 3.dp,
         )
     }

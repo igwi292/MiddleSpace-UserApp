@@ -54,14 +54,14 @@ import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val BgGray = Color(0xFFF9FAFB)
-private val CardBorder = Color(0xFFF3F4F6)
-private val TextPrimary = Color(0xFF111827)
-private val TextSecondary = Color(0xFF374151)
-private val TextMuted = Color(0xFF6B7280)
-private val Indigo = Color(0xFF4F46E5)
-private val Danger = Color(0xFFEF4444)
-private val Success = Color(0xFF15803D)
+private val BgGray = Color(0xFFF7F0E6)
+private val CardBorder = Color(0xFFE1D4C5)
+private val TextPrimary = Color(0xFF2B211C)
+private val TextSecondary = Color(0xFF6E5B50)
+private val TextMuted = Color(0xFF806E63)
+private val Indigo = Color(0xFF8C5A3C)
+private val Danger = Color(0xFFE88361)
+private val Success = Color(0xFF397C68)
 
 @Composable
 fun ReportsScreen(
@@ -383,9 +383,9 @@ private fun SmallAction(
 private data class BadgeColors(val bg: Color, val fg: Color)
 
 private fun reportBadgeColors(status: ReportStatus): BadgeColors = when (status) {
-    ReportStatus.PENDING   -> BadgeColors(Color(0xFFFEF9C3), Color(0xFF854D0E))
-    ReportStatus.RESOLVED  -> BadgeColors(Color(0xFFDCFCE7), Color(0xFF166534))
-    ReportStatus.DISMISSED -> BadgeColors(Color(0xFFF3F4F6), Color(0xFF1F2937))
+    ReportStatus.PENDING   -> BadgeColors(Color(0xFFF2D7B6), Color(0xFF8C5A3C))
+    ReportStatus.RESOLVED  -> BadgeColors(Color(0xFFDDEBE5), Color(0xFF397C68))
+    ReportStatus.DISMISSED -> BadgeColors(Color(0xFFF2E7DA), Color(0xFF2B211C))
 }
 
 private fun reportStatusLabel(status: ReportStatus): String = when (status) {

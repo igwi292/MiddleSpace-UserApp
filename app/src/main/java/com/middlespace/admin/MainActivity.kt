@@ -7,11 +7,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.graphics.Color
 import com.middlespace.admin.ui.navigation.AppNavigation
+import com.middlespace.admin.ui.theme.MiddleSpaceOwnerTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
@@ -31,7 +30,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val intent by pendingIntent.collectAsState()
-            MaterialTheme(colorScheme = AppColorScheme) {
+            MiddleSpaceOwnerTheme {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     AppNavigation(
                         pendingIntent = intent,
@@ -50,17 +49,3 @@ class MainActivity : ComponentActivity() {
         pendingIntent.value = intent
     }
 }
-
-// Minimal Material3 palette. Individual screens still hard-code the exact
-// indigo/red/gray tokens from the spec — this theme just keeps ripple
-// colors, dialog accents, etc. consistent.
-private val AppColorScheme = lightColorScheme(
-    primary = Color(0xFF4F46E5),        // indigo-600
-    onPrimary = Color.White,
-    background = Color(0xFFF9FAFB),     // gray-50
-    onBackground = Color(0xFF111827),   // gray-900
-    surface = Color.White,
-    onSurface = Color(0xFF111827),
-    error = Color(0xFFEF4444),          // red-500
-    onError = Color.White,
-)

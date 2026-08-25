@@ -30,21 +30,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// Shared tokens (Tailwind-derived) for the 5 auth screens implemented in this
-// package. LoginScreen predates this file and keeps its own private copies —
-// intentionally not touched to avoid drive-by churn on already-tested UI.
-
-internal val AuthBgGray = Color(0xFFF9FAFB)
-internal val AuthTextPrimary = Color(0xFF111827)
-internal val AuthTextSecondary = Color(0xFF374151)
-internal val AuthTextMuted = Color(0xFF6B7280)
-internal val AuthInputBorder = Color(0xFFD1D5DB)
-internal val AuthIndigo = Color(0xFF4F46E5)
-internal val AuthDanger = Color(0xFFEF4444)
-internal val AuthSuccess = Color(0xFF16A34A)
-internal val AuthSuccessSoft = Color(0xFFDCFCE7)
-internal val AuthWarning = Color(0xFFB45309)
-internal val AuthWarningSoft = Color(0xFFFEF3C7)
+// Shared light cafe palette from the User native_migration app.
+internal val AuthBgGray = Color(0xFFF7F0E6)
+internal val AuthTextPrimary = Color(0xFF2B211C)
+internal val AuthTextSecondary = Color(0xFF6E5B50)
+internal val AuthTextMuted = Color(0xFF806E63)
+internal val AuthInputBorder = Color(0xFFE1D4C5)
+internal val AuthIndigo = Color(0xFF8C5A3C)
+internal val AuthDanger = Color(0xFFE88361)
+internal val AuthSuccess = Color(0xFF397C68)
+internal val AuthSuccessSoft = Color(0xFFDDEBE5)
+internal val AuthWarning = Color(0xFF8C5A3C)
+internal val AuthWarningSoft = Color(0xFFF2D7B6)
 
 @Composable
 internal fun AuthScaffold(content: @Composable BoxScope.() -> Unit) {
@@ -71,9 +68,9 @@ internal fun AuthCard(
             // 480dp accommodates the multi-field signup form; smaller cards
             // (login etc.) still look fine because widthIn is a max, not fixed.
             .widthIn(max = 480.dp),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFDFC)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
         Column(
             modifier = Modifier
@@ -127,7 +124,7 @@ internal fun AuthPrimaryButton(
     Button(
         onClick = onClick,
         enabled = enabled && !loading,
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(12.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = AuthIndigo,
             contentColor = Color.White,
