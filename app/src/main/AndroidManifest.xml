@@ -35,7 +35,7 @@
                 <data
                     android:scheme="https"
                     android:host="bokbuk.app"
-                    android:pathPattern="/s/.*/xr" />
+                    android:pathPrefix="/s/" />
             </intent-filter>
         </activity>
     </application>

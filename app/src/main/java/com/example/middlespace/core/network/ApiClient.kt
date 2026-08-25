@@ -8,12 +8,14 @@ import com.example.middlespace.core.model.MarkerDefinition
 import com.example.middlespace.core.model.Memory
 import com.example.middlespace.core.model.MemoryAnchor
 import com.example.middlespace.core.model.Place
+import com.example.middlespace.core.model.PlaceVibe
+import com.example.middlespace.core.model.StoreAnchor
+import com.example.middlespace.core.model.VibeKeyword
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
-import java.security.MessageDigest
 
 class ApiException(message: String) : Exception(message)
 
@@ -24,6 +26,7 @@ class ApiClient(private val baseUrl: String = BuildConfig.API_BASE_URL.trimEnd('
         val scannedUri = runCatching { URI(rawValue.trim()) }.getOrNull()
             ?: throw ApiException("올바른 Middle Space QR 코드가 아닙니다.")
         if (scannedUri.scheme !in setOf("http", "https") ||
+            !isApprovedHost(scannedUri.host) ||
             !DYNAMIC_QR_PATH.matches(scannedUri.path.orEmpty())) {
             throw ApiException("Middle Space 매장 QR 코드만 스캔할 수 있습니다.")
         }
@@ -50,29 +53,27 @@ class ApiClient(private val baseUrl: String = BuildConfig.API_BASE_URL.trimEnd('
     }
 
     fun fetchPlace(slug: String): Place {
+        requireValidSlug(slug)
         val json = request("GET", "/v1/public/places/${Uri.encode(slug)}")
+        val responseSlug = json.getString("slug")
         val markerJson = json.optJSONObject("marker")
         val marker = markerJson?.let {
-            val id = it.optString("id")
-            if (id.isBlank()) null else MarkerDefinition(
-                id = id,
-                version = it.optInt("version", 1),
-                imageUrl = remapLoopbackUrl(it.getString("image_url")),
-                imageSha256 = it.optString("image_sha256"),
-                physicalWidthMeters = it.optDouble(
-                    "physical_width_m",
-                    it.optDouble("real_size_m", 0.1),
-                ).toFloat(),
-                coordinateFrame = it.optString("coordinate_frame", "legacy_webxr_v1"),
+            val imageUrl = it.optString("image_url")
+            if (imageUrl.isBlank()) null else MarkerDefinition(
+                trackingKey = "store:$responseSlug",
+                imageUrl = remapLoopbackUrl(imageUrl),
+                targetsUrl = remapLoopbackUrl(it.optString("targets_url")),
+                physicalWidthMeters = it.optDouble("real_size_m", 0.1)
+                    .toFloat()
+                    .takeIf { width -> width > 0f }
+                    ?: 0.1f,
             )
         }
         return Place(
             id = json.getString("place_id"),
-            slug = json.getString("slug"),
+            slug = responseSlug,
             name = json.getString("name"),
             status = json.getString("status"),
-            representativeImageUrl = remapLoopbackUrl(json.optString("representative_image_url")),
-            publicMemoryCount = json.optInt("public_memory_count"),
             marker = marker,
         )
     }
@@ -84,7 +85,6 @@ class ApiClient(private val baseUrl: String = BuildConfig.API_BASE_URL.trimEnd('
             for (index in 0 until items.length()) {
                 val item = items.getJSONObject(index)
                 val anchor = item.optJSONObject("anchor") ?: continue
-                if (anchor.optString("coordinate_frame", "legacy_webxr_v1") != "marker_local_v2") continue
                 add(Memory(
                     id = item.getString("id"),
                     authorNickname = item.optString("author_nickname", "방문자"),
@@ -96,9 +96,15 @@ class ApiClient(private val baseUrl: String = BuildConfig.API_BASE_URL.trimEnd('
                         x = anchor.getDouble("x").toFloat(),
                         y = anchor.getDouble("y").toFloat(),
                         z = anchor.getDouble("z").toFloat(),
-                        coordinateFrame = anchor.optString("coordinate_frame", "legacy_webxr_v1"),
-                        markerId = anchor.optString("marker_id").ifBlank { null },
                     ),
+                    aiKeywords = item.optJSONArray("ai_keywords")?.let { keywords ->
+                        buildList {
+                            for (keywordIndex in 0 until keywords.length()) {
+                                keywords.optString(keywordIndex).takeIf(String::isNotBlank)?.let(::add)
+                            }
+                        }
+                    }.orEmpty(),
+                    aiSentiment = item.optString("ai_sentiment").takeIf { it.isNotBlank() && it != "null" },
                 ))
             }
         }
@@ -117,8 +123,6 @@ class ApiClient(private val baseUrl: String = BuildConfig.API_BASE_URL.trimEnd('
             .put("anchor_x", anchor.x)
             .put("anchor_y", anchor.y)
             .put("anchor_z", anchor.z)
-            .put("coordinate_frame", anchor.coordinateFrame)
-            .put("marker_id", anchor.markerId)
         val item = request("POST", "/v1/public/places/${Uri.encode(slug)}/memories", body)
         val responseAnchor = item.getJSONObject("anchor")
         return Memory(
@@ -132,9 +136,53 @@ class ApiClient(private val baseUrl: String = BuildConfig.API_BASE_URL.trimEnd('
                 x = responseAnchor.getDouble("x").toFloat(),
                 y = responseAnchor.getDouble("y").toFloat(),
                 z = responseAnchor.getDouble("z").toFloat(),
-                coordinateFrame = responseAnchor.getString("coordinate_frame"),
-                markerId = responseAnchor.optString("marker_id").ifBlank { null },
             ),
+            aiKeywords = emptyList(),
+            aiSentiment = null,
+        )
+    }
+
+    fun fetchStoreAnchors(slug: String): List<StoreAnchor> {
+        val json = request("GET", "/v1/public/places/${Uri.encode(slug)}/anchors/")
+        val items = json.getJSONArray("items")
+        return buildList {
+            for (index in 0 until items.length()) {
+                val item = items.getJSONObject(index)
+                add(
+                    StoreAnchor(
+                        id = item.getString("id"),
+                        type = item.getString("anchor_type"),
+                        title = item.getString("title"),
+                        body = item.optString("body"),
+                        imageUrl = item.optString("image_url")
+                            .takeIf { it.isNotBlank() && it != "null" }
+                            ?.let(::remapLoopbackUrl),
+                        x = item.getDouble("anchor_x").toFloat(),
+                        y = item.getDouble("anchor_y").toFloat(),
+                        z = item.getDouble("anchor_z").toFloat(),
+                        rotationY = item.optDouble("rotation_y", 0.0).toFloat(),
+                        scale = item.optDouble("scale", 1.0).toFloat(),
+                        sortOrder = item.optInt("sort_order", 0),
+                    ),
+                )
+            }
+        }.sortedBy(StoreAnchor::sortOrder)
+    }
+
+    fun fetchVibe(slug: String): PlaceVibe {
+        val json = request("GET", "/v1/public/places/${Uri.encode(slug)}/vibe/")
+        val keywordsJson = json.getJSONArray("keywords")
+        val ratio = json.getJSONObject("sentiment_ratio")
+        return PlaceVibe(
+            keywords = buildList {
+                for (index in 0 until keywordsJson.length()) {
+                    val item = keywordsJson.getJSONObject(index)
+                    add(VibeKeyword(item.getString("tag"), item.getInt("count")))
+                }
+            },
+            positiveRatio = ratio.optDouble("positive", 0.0).toFloat(),
+            neutralRatio = ratio.optDouble("neutral", 0.0).toFloat(),
+            negativeRatio = ratio.optDouble("negative", 0.0).toFloat(),
         )
     }
 
@@ -160,31 +208,8 @@ class ApiClient(private val baseUrl: String = BuildConfig.API_BASE_URL.trimEnd('
                     output.toByteArray()
                 }
             }
-            if (marker.imageSha256.isNotBlank()) {
-                val actual = MessageDigest.getInstance("SHA-256")
-                    .digest(bytes)
-                    .joinToString("") { "%02x".format(it) }
-                if (!actual.equals(marker.imageSha256, ignoreCase = true)) {
-                    throw ApiException("마커 이미지 무결성 검증에 실패했습니다.")
-                }
-            }
             return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                 ?: throw ApiException("마커 이미지를 해석할 수 없습니다.")
-        } finally {
-            connection.disconnect()
-        }
-    }
-
-    fun downloadImage(rawUrl: String): Bitmap {
-        val connection = URL(remapLoopbackUrl(rawUrl)).openConnection() as HttpURLConnection
-        connection.connectTimeout = 10_000
-        connection.readTimeout = 20_000
-        try {
-            if (connection.responseCode !in 200..299) {
-                throw ApiException("이미지 다운로드 실패 (${connection.responseCode})")
-            }
-            return connection.inputStream.use(BitmapFactory::decodeStream)
-                ?: throw ApiException("이미지 형식을 확인할 수 없습니다.")
         } finally {
             connection.disconnect()
         }
@@ -217,11 +242,23 @@ class ApiClient(private val baseUrl: String = BuildConfig.API_BASE_URL.trimEnd('
     }
 
     private fun extractStoreSlug(value: String): String? {
-        val path = runCatching { URI(value.trim()).path }.getOrNull() ?: return null
-        val segments = path.split('/').filter(String::isNotBlank)
-        val index = segments.indexOf("s")
-        if (index < 0) return null
-        return segments.getOrNull(index + 1)?.takeIf(String::isNotBlank)
+        val trimmed = value.trim()
+        if (ASCII_SLUG.matches(trimmed)) return trimmed
+        val uri = runCatching { URI(trimmed) }.getOrNull() ?: return null
+        if (uri.scheme !in setOf("http", "https") || !isApprovedHost(uri.host)) return null
+        return STORE_LANDING_PATH.matchEntire(uri.path.orEmpty())?.groupValues?.get(1)
+    }
+
+    private fun requireValidSlug(slug: String) {
+        if (!ASCII_SLUG.matches(slug)) {
+            throw ApiException("매장 코드는 영문, 숫자, 하이픈, 밑줄만 사용할 수 있습니다.")
+        }
+    }
+
+    private fun isApprovedHost(host: String?): Boolean {
+        val normalized = host?.lowercase() ?: return false
+        val apiHost = runCatching { URI(baseUrl).host?.lowercase() }.getOrNull()
+        return normalized == apiHost || normalized in APPROVED_PUBLIC_HOSTS
     }
 
     private fun remapLoopbackQrUri(uri: URI): URI {
@@ -249,6 +286,9 @@ class ApiClient(private val baseUrl: String = BuildConfig.API_BASE_URL.trimEnd('
 
     private companion object {
         val DYNAMIC_QR_PATH = Regex("^/q/[0-9a-fA-F-]{36}/?$")
+        val STORE_LANDING_PATH = Regex("^/s/([A-Za-z0-9_-]{1,50})/?$")
+        val ASCII_SLUG = Regex("^[A-Za-z0-9_-]{1,50}$")
         val LOOPBACK_QR_HOSTS = setOf("localhost", "127.0.0.1", "10.0.2.2")
+        val APPROVED_PUBLIC_HOSTS = LOOPBACK_QR_HOSTS + "bokbuk.app"
     }
 }

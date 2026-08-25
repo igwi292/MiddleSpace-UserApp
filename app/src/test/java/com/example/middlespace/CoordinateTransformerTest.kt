@@ -9,7 +9,7 @@ import org.junit.Test
 class CoordinateTransformerTest {
     @Test
     fun markerLocalToArCore_mapsAxes() {
-        val anchor = MemoryAnchor(0.2f, 0.3f, 0.4f, "marker_local_v2", "marker")
+        val anchor = MemoryAnchor(0.2f, 0.3f, 0.4f)
         assertArrayEquals(
             floatArrayOf(0.2f, 0.4f, -0.3f),
             CoordinateTransformer.markerLocalToArCore(anchor),
@@ -19,9 +19,9 @@ class CoordinateTransformerTest {
 
     @Test
     fun conversion_roundTrips() {
-        val original = MemoryAnchor(-0.7f, 0.25f, 1.1f, "marker_local_v2", "marker")
+        val original = MemoryAnchor(-0.7f, 0.25f, 1.1f)
         val ar = CoordinateTransformer.markerLocalToArCore(original)
-        val restored = CoordinateTransformer.arCoreToMarkerLocal(ar[0], ar[1], ar[2], "marker")
+        val restored = CoordinateTransformer.arCoreToMarkerLocal(ar[0], ar[1], ar[2])
         assertEquals(original, restored)
     }
 }

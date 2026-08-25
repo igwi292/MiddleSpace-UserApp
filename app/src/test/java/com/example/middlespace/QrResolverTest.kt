@@ -12,8 +12,18 @@ class QrResolverTest {
     fun directStoreLinkExtractsSlug() {
         assertEquals(
             "seongsu-store",
-            api.resolveQrSlug("https://bokbuk.app/s/seongsu-store/xr"),
+            api.resolveQrSlug("https://bokbuk.app/s/seongsu-store"),
         )
+    }
+
+    @Test(expected = ApiException::class)
+    fun legacyXrPathIsRejected() {
+        api.resolveQrSlug("https://bokbuk.app/s/seongsu-store/xr")
+    }
+
+    @Test(expected = ApiException::class)
+    fun unapprovedStoreHostIsRejected() {
+        api.resolveQrSlug("https://example.com/s/seongsu-store")
     }
 
     @Test(expected = ApiException::class)

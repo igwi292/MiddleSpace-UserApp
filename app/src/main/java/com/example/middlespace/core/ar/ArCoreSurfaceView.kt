@@ -12,6 +12,8 @@ import com.example.middlespace.core.model.MarkerDefinition
 import com.example.middlespace.core.model.Memory
 import com.example.middlespace.core.model.MemoryAnchor
 import com.example.middlespace.core.model.ProjectedMemory
+import com.example.middlespace.core.model.ProjectedStoreAnchor
+import com.example.middlespace.core.model.StoreAnchor
 import com.google.ar.core.Anchor
 import com.google.ar.core.ArCoreApk
 import com.google.ar.core.AugmentedImage
@@ -31,16 +33,18 @@ class ArCoreSurfaceView(
     marker: MarkerDefinition,
     markerBitmap: Bitmap,
     memories: List<Memory>,
+    storeAnchors: List<StoreAnchor>,
     private val listener: Listener,
 ) : GLSurfaceView(activity) {
     interface Listener {
         fun onTrackingMessage(message: String)
         fun onProjectedMemories(memories: List<ProjectedMemory>)
+        fun onProjectedStoreAnchors(anchors: List<ProjectedStoreAnchor>)
         fun onPlacement(anchor: MemoryAnchor?)
         fun onError(message: String)
     }
 
-    private val renderer = ArRenderer(marker, memories, listener) { callback ->
+    private val renderer = ArRenderer(marker, memories, storeAnchors, listener) { callback ->
         activity.runOnUiThread(callback)
     }.also { renderer ->
         renderer.rotationProvider = {
@@ -83,7 +87,11 @@ class ArCoreSurfaceView(
                 }
                 session = Session(activity).also { newSession ->
                     val database = AugmentedImageDatabase(newSession)
-                    database.addImage(renderer.marker.id, bitmap, renderer.marker.physicalWidthMeters)
+                    database.addImage(
+                        renderer.marker.trackingKey,
+                        bitmap,
+                        renderer.marker.physicalWidthMeters,
+                    )
                     val config = Config(newSession).apply {
                         augmentedImageDatabase = database
                         updateMode = Config.UpdateMode.LATEST_CAMERA_IMAGE
@@ -114,8 +122,9 @@ class ArCoreSurfaceView(
         session = null
     }
 
-    fun updateMemories(memories: List<Memory>) {
+    fun updateContent(memories: List<Memory>, storeAnchors: List<StoreAnchor>) {
         renderer.memories = memories
+        renderer.storeAnchors = storeAnchors
     }
 
     fun requestPlacement(x: Float, y: Float) {
@@ -125,6 +134,7 @@ class ArCoreSurfaceView(
     private class ArRenderer(
         val marker: MarkerDefinition,
         memories: List<Memory>,
+        storeAnchors: List<StoreAnchor>,
         private val listener: Listener,
         private val runOnMain: ((() -> Unit) -> Unit),
     ) : Renderer {
@@ -134,10 +144,12 @@ class ArCoreSurfaceView(
         private var viewportHeight = 1
         private var lastTrackedAt = 0L
         private var projectionIsEmpty = true
+        private var anchorProjectionIsEmpty = true
         private var lastTrackingMessage: String? = null
         private val smoothedPositions = mutableMapOf<String, SmoothedPosition>()
         @Volatile var session: Session? = null
         @Volatile var memories: List<Memory> = memories
+        @Volatile var storeAnchors: List<StoreAnchor> = storeAnchors
         val placementRequest = AtomicReference<Pair<Float, Float>?>(null)
         var rotationProvider: () -> Int = { Surface.ROTATION_0 }
 
@@ -200,28 +212,38 @@ class ArCoreSurfaceView(
                     val anchor = hit?.hitPose?.let { worldPose ->
                         val local = root.pose.inverse().compose(worldPose)
                         CoordinateTransformer.arCoreToMarkerLocal(
-                            local.tx(), local.ty(), local.tz(), marker.id,
+                            local.tx(), local.ty(), local.tz(),
                         )
                     }
                     runOnMain { listener.onPlacement(anchor) }
                 }
 
-                val projected = project(
+                val projected = projectMemories(
                     frame.camera.viewMatrix(),
                     frame.camera.projectionMatrix(),
                     root.pose,
                 )
                 postProjected(smooth(projected, SystemClock.elapsedRealtimeNanos()))
+                postProjectedStoreAnchors(
+                    projectStoreAnchors(
+                        frame.camera.viewMatrix(),
+                        frame.camera.projectionMatrix(),
+                        root.pose,
+                    ),
+                )
             } catch (error: Exception) {
                 runOnMain { listener.onError(error.message ?: "AR 프레임 처리에 실패했습니다.") }
             }
         }
 
-        private fun project(view: FloatArray, projection: FloatArray, rootPose: Pose): List<ProjectedMemory> {
+        private fun projectMemories(
+            view: FloatArray,
+            projection: FloatArray,
+            rootPose: Pose,
+        ): List<ProjectedMemory> {
             val viewProjection = FloatArray(16)
             Matrix.multiplyMM(viewProjection, 0, projection, 0, view, 0)
             return memories.mapNotNull { memory ->
-                if (memory.anchor.markerId != marker.id) return@mapNotNull null
                 val local = CoordinateTransformer.markerLocalToArCore(memory.anchor)
                 val world = rootPose.compose(Pose.makeTranslation(local[0], local[1], local[2]))
                 val point = floatArrayOf(world.tx(), world.ty(), world.tz(), 1f)
@@ -235,6 +257,33 @@ class ArCoreSurfaceView(
                     memory,
                     (ndcX + 1f) * 0.5f * viewportWidth,
                     (1f - ndcY) * 0.5f * viewportHeight,
+                )
+            }
+        }
+
+        private fun projectStoreAnchors(
+            view: FloatArray,
+            projection: FloatArray,
+            rootPose: Pose,
+        ): List<ProjectedStoreAnchor> {
+            val viewProjection = FloatArray(16)
+            Matrix.multiplyMM(viewProjection, 0, projection, 0, view, 0)
+            return storeAnchors.mapNotNull { anchor ->
+                val local = CoordinateTransformer.markerLocalToArCore(
+                    MemoryAnchor(anchor.x, anchor.y, anchor.z),
+                )
+                val world = rootPose.compose(Pose.makeTranslation(local[0], local[1], local[2]))
+                val point = floatArrayOf(world.tx(), world.ty(), world.tz(), 1f)
+                val clip = FloatArray(4)
+                Matrix.multiplyMV(clip, 0, viewProjection, 0, point, 0)
+                if (clip[3] <= 0f) return@mapNotNull null
+                val ndcX = clip[0] / clip[3]
+                val ndcY = clip[1] / clip[3]
+                if (ndcX !in -1.2f..1.2f || ndcY !in -1.2f..1.2f) return@mapNotNull null
+                ProjectedStoreAnchor(
+                    anchor = anchor,
+                    screenX = (ndcX + 1f) * 0.5f * viewportWidth,
+                    screenY = (1f - ndcY) * 0.5f * viewportHeight,
                 )
             }
         }
@@ -282,9 +331,16 @@ class ArCoreSurfaceView(
             runOnMain { listener.onProjectedMemories(value) }
         }
 
+        private fun postProjectedStoreAnchors(value: List<ProjectedStoreAnchor>) {
+            if (value.isEmpty() && anchorProjectionIsEmpty) return
+            anchorProjectionIsEmpty = value.isEmpty()
+            runOnMain { listener.onProjectedStoreAnchors(value) }
+        }
+
         private fun clearProjected() {
             smoothedPositions.clear()
             postProjected(emptyList())
+            postProjectedStoreAnchors(emptyList())
         }
 
         private fun activityRotation(): Int = rotationProvider()

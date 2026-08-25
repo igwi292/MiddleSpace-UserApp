@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.middlespace.core.model.Memory
 import com.example.middlespace.core.model.MemoryAnchor
 import com.example.middlespace.core.model.Place
+import com.example.middlespace.core.model.PlaceVibe
+import com.example.middlespace.core.model.StoreAnchor
 import com.example.middlespace.core.network.ApiClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,18 +21,25 @@ data class MainUiState(
     val slug: String? = null,
     val place: Place? = null,
     val memories: List<Memory> = emptyList(),
+    val storeAnchors: List<StoreAnchor> = emptyList(),
+    val vibe: PlaceVibe = PlaceVibe(),
     val loading: Boolean = false,
     val submitting: Boolean = false,
     val error: String? = null,
+    val submissionNotice: String? = null,
+)
+
+private data class StoreContent(
+    val place: Place,
+    val memories: List<Memory>,
+    val storeAnchors: List<StoreAnchor>,
+    val vibe: PlaceVibe,
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val api = ApiClient()
-    private val localMemoryStore = LocalMemoryStore(application)
     private val mutableState = MutableStateFlow(MainUiState())
     val state: StateFlow<MainUiState> = mutableState.asStateFlow()
-    private val mutableMyMemories = MutableStateFlow(localMemoryStore.load())
-    val myMemories: StateFlow<List<MyMemory>> = mutableMyMemories.asStateFlow()
 
     fun openStore(slug: String) {
         val normalized = slug.trim()
@@ -41,11 +50,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         mutableState.value = MainUiState(slug = normalized, loading = true)
         viewModelScope.launch {
             runCatching {
-                withContext(Dispatchers.IO) {
-                    api.fetchPlace(normalized) to api.fetchAnchorMemories(normalized)
+                withContext(Dispatchers.IO) { loadStoreContent(normalized) }
+            }.onSuccess { content ->
+                mutableState.update {
+                    it.copy(
+                        place = content.place,
+                        memories = content.memories,
+                        storeAnchors = content.storeAnchors,
+                        vibe = content.vibe,
+                        loading = false,
+                    )
                 }
-            }.onSuccess { (place, memories) ->
-                mutableState.update { it.copy(place = place, memories = memories, loading = false) }
             }.onFailure { error ->
                 mutableState.update {
                     it.copy(loading = false, error = error.message ?: "매장 정보를 불러오지 못했습니다.")
@@ -60,13 +75,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             runCatching {
                 withContext(Dispatchers.IO) {
                     val slug = api.resolveQrSlug(rawValue)
-                    Triple(slug, api.fetchPlace(slug), api.fetchAnchorMemories(slug))
+                    slug to loadStoreContent(slug)
                 }
-            }.onSuccess { (slug, place, memories) ->
+            }.onSuccess { (slug, content) ->
                 mutableState.value = MainUiState(
                     slug = slug,
-                    place = place,
-                    memories = memories,
+                    place = content.place,
+                    memories = content.memories,
+                    storeAnchors = content.storeAnchors,
+                    vibe = content.vibe,
                 )
             }.onFailure { error ->
                 mutableState.value = MainUiState(
@@ -96,29 +113,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     if (memory.status.equals("approved", ignoreCase = true)) {
                         current.copy(
                             memories = listOf(memory) + current.memories,
-                            place = current.place?.copy(
-                                publicMemoryCount = current.place.publicMemoryCount + 1,
-                            ),
                             submitting = false,
+                            submissionNotice = "게시글이 공간에 공개되었습니다.",
                         )
                     } else {
-                        current.copy(submitting = false)
+                        current.copy(
+                            submitting = false,
+                            submissionNotice = "게시글이 저장되었습니다. 관리자 승인 후 공개됩니다.",
+                        )
                     }
-                }
-                val place = state.value.place
-                val savedMemory = MyMemory(
-                    id = memory.id,
-                    placeSlug = place?.slug ?: slug,
-                    placeName = place?.name ?: slug,
-                    authorNickname = memory.authorNickname,
-                    content = memory.content,
-                    status = memory.status.uppercase(),
-                    createdAtMillis = System.currentTimeMillis(),
-                )
-                mutableMyMemories.update { current ->
-                    (listOf(savedMemory) + current.filterNot { it.id == savedMemory.id }).also(
-                        localMemoryStore::save,
-                    )
                 }
                 onComplete(true)
             }.onFailure { error ->
@@ -143,5 +146,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun dismissError() {
         mutableState.update { it.copy(error = null) }
+    }
+
+    fun dismissSubmissionNotice() {
+        mutableState.update { it.copy(submissionNotice = null) }
+    }
+
+    private fun loadStoreContent(slug: String): StoreContent {
+        val place = api.fetchPlace(slug)
+        val memories = api.fetchAnchorMemories(slug)
+        val anchors = runCatching { api.fetchStoreAnchors(slug) }.getOrDefault(emptyList())
+        val vibe = runCatching { api.fetchVibe(slug) }.getOrDefault(PlaceVibe())
+        return StoreContent(place, memories, anchors, vibe)
     }
 }
