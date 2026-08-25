@@ -19,13 +19,10 @@ android {
 
     buildTypes {
         debug {
-            // ngrok 무료 플랜 터널: 로컬 Django 서버(127.0.0.1:8000)를 외부에서 접근하기 위해
-            // 사용. HTTPS 이므로 usesCleartextTraffic 제거 여부는 필요 시 별도 검토.
-            // 헤더 ngrok-skip-browser-warning: true 로 무료 플랜 경고 페이지를 우회한다.
             buildConfigField(
                 "String",
                 "API_BASE_URL",
-                "\"https://diaphragm-control-disobey.ngrok-free.dev/api/\""
+                "\"https://middlespace-api-bokbuk1030.azurewebsites.net/api/\""
             )
             isMinifyEnabled = false
         }
