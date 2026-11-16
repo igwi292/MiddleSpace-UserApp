@@ -95,6 +95,8 @@ class ArCoreSurfaceView(
                     val config = Config(newSession).apply {
                         augmentedImageDatabase = database
                         updateMode = Config.UpdateMode.LATEST_CAMERA_IMAGE
+                        // 기본값 FIXED 초점에서는 가까운 마커가 흐려져 인식이 잘 안 된다.
+                        focusMode = Config.FocusMode.AUTO
                     }
                     newSession.configure(config)
                     renderer.session = newSession
