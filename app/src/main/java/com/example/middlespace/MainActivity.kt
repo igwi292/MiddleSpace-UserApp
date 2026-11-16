@@ -80,6 +80,7 @@ import com.example.middlespace.core.model.ProjectedMemory
 import com.example.middlespace.core.model.ProjectedStoreAnchor
 import com.example.middlespace.core.model.StoreAnchor
 import com.example.middlespace.core.network.ApiClient
+import com.example.middlespace.core.network.ServerConfig
 import com.example.middlespace.feature.entry.MainUiState
 import com.example.middlespace.feature.entry.MainViewModel
 import com.example.middlespace.feature.entry.QrScannerScreen
@@ -408,6 +409,13 @@ private fun ManualStoreDialog(
                     "QR을 사용할 수 없다면 카페 코드나 방문자 링크를 입력하세요.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "현재 서버: ${ServerConfig.baseUrl(LocalContext.current)}\n" +
+                        "서버를 바꾸려면 노트북 IP를 입력하세요 (예: 192.168.0.5:8000).",
+                    color = TextSecondary,
+                    style = MaterialTheme.typography.bodySmall,
                 )
                 Spacer(Modifier.height(18.dp))
                 OutlinedTextField(

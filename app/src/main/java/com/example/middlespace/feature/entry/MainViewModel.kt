@@ -9,6 +9,7 @@ import com.example.middlespace.core.model.Place
 import com.example.middlespace.core.model.PlaceVibe
 import com.example.middlespace.core.model.StoreAnchor
 import com.example.middlespace.core.network.ApiClient
+import com.example.middlespace.core.network.ServerConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,7 +38,9 @@ private data class StoreContent(
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
-    private val api = ApiClient()
+    // 앱 안에서 바꾼 서버 주소를 매번 반영한다.
+    private val api: ApiClient
+        get() = ApiClient(ServerConfig.baseUrl(getApplication<Application>()))
     private val mutableState = MutableStateFlow(MainUiState())
     val state: StateFlow<MainUiState> = mutableState.asStateFlow()
 
@@ -45,6 +48,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val normalized = slug.trim()
         if (normalized.isBlank()) {
             mutableState.update { it.copy(error = "매장 코드를 입력해 주세요.") }
+            return
+        }
+        if (normalized == ServerConfig.RESET_KEYWORD) {
+            ServerConfig.reset(getApplication<Application>())
+            mutableState.value = MainUiState(
+                error = "서버 주소를 기본값으로 되돌렸어요: ${ServerConfig.baseUrl(getApplication<Application>())}",
+            )
+            return
+        }
+        val serverUrl = ServerConfig.parseServerInput(normalized)
+        if (serverUrl != null) {
+            ServerConfig.save(getApplication<Application>(), serverUrl)
+            mutableState.value = MainUiState(
+                error = "서버 주소를 바꿨어요: $serverUrl\n이제 카페 코드를 입력하세요.",
+            )
             return
         }
         mutableState.value = MainUiState(slug = normalized, loading = true)
